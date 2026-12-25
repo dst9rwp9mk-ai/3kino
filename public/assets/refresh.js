@@ -66,7 +66,7 @@ export async function refresh(log = () => {}) {
  * Odświeżanie przy każdym uruchomieniu aplikacji oraz co 12 h — także po powrocie z tła.
  * `onData` dostaje nowy repertuar, `onStatus` – { state: 'syncing' | 'ok' | 'error' }.
  */
-export function startRefresh({ onData, onStatus } = {}) {
+export function startRefresh({ onData, onStatus, skipInitial = false } = {}) {
   let busy = false;
   const run = async (why) => {
     if (busy) return;
@@ -83,7 +83,8 @@ export function startRefresh({ onData, onStatus } = {}) {
     }
   };
   const check = () => needsRefresh() && run('timer');
-  run('launch');
+  // przy pierwszym uruchomieniu dane właśnie pobrano, więc nie pytamy źródeł drugi raz
+  if (!skipInitial) run('launch');
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check());
   // powrót z tła w aplikacji iOS (plugin App) – po 12 h dane odświeżają się same
   window.Capacitor?.Plugins?.App?.addListener?.('appStateChange', ({ isActive }) => isActive && check());

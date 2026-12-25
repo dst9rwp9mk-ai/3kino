@@ -895,9 +895,14 @@ async function load() {
     const local = (await import('./refresh.js')).cached();
     if (local) return local;
   }
-  const res = await fetch('data/repertoire.json', { cache: 'no-cache' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+  try {
+    const res = await fetch('data/repertoire.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  } catch (err) {
+    if (!NATIVE) throw err;
+    return null; // brak wbudowanych danych — aplikacja pobierze repertuar z sieci
+  }
 }
 async function refresh() {
   try {
@@ -907,31 +912,66 @@ async function refresh() {
     rerender();
   } catch {}
 }
+/** Ekran startowy bez danych: strona odsyła do `npm run scrape`, aplikacja proponuje ponowienie. */
+function bootError(err) {
+  $('#hero').hidden = true;
+  $('#view-repertuar').innerHTML = NATIVE
+    ? `<div class="boot"><h2>Brak danych repertuaru</h2><p>Nie udało się pobrać repertuaru.<br>Sprawdź połączenie z internetem i spróbuj ponownie.</p><button class="btn btn--p" id="boot-retry">Spróbuj ponownie</button></div>`
+    : `<div class="boot"><h2>Brak danych repertuaru</h2><p>Nie udało się wczytać pliku <b>data/repertoire.json</b> (${esc(err.message)}).<br>Uruchom zbieranie danych i odśwież stronę:</p><code>npm run scrape</code></div>`;
+  $('#boot-retry')?.addEventListener('click', () => location.reload());
+}
+
+/** Pierwsze uruchomienie aplikacji: pobiera repertuar z sieci i pokazuje postęp. */
+async function fetchFirst() {
+  const { refresh: fetchAll } = await import('./refresh.js');
+  $('#hero').hidden = true;
+  $('#summary').textContent = '';
+  $('#results').innerHTML = '<div class="boot"><h2>Pobieram repertuar…</h2><p id="boot-step">Seanse Heliosa Gdynia i GCF oraz oceny Filmwebu. To może potrwać do minuty.</p></div>';
+  try {
+    const data = await fetchAll((step) => {
+      const el = $('#boot-step');
+      if (el && step) el.textContent = step.trim();
+    });
+    $('#results').innerHTML = '';
+    $('#hero').hidden = false;
+    return data;
+  } catch (err) {
+    bootError(err);
+    return null;
+  }
+}
+
 async function boot() {
   $('#hero').innerHTML = '<div class="shimmer"></div>';
+  let data = null;
+  let fetched = false;
   try {
-    prepare(await load());
+    data = await load();
   } catch (err) {
-    $('#hero').hidden = true;
-    $('#view-repertuar').innerHTML = NATIVE
-      ? `<div class="boot"><h2>Brak danych repertuaru</h2><p>Nie udało się pobrać repertuaru (${esc(err.message)}).<br>Sprawdź połączenie z internetem i uruchom aplikację ponownie.</p></div>`
-      : `<div class="boot"><h2>Brak danych repertuaru</h2><p>Nie udało się wczytać pliku <b>data/repertoire.json</b> (${esc(err.message)}).<br>Uruchom zbieranie danych i odśwież stronę:</p><code>npm run scrape</code></div>`;
+    bootError(err);
     return;
   }
+  if (!data) {
+    data = await fetchFirst();
+    if (!data) return;
+    fetched = true;
+  }
+  prepare(data);
   bind();
   renderHero();
   renderFoot();
   setView(store.get('view', 'repertuar'), { scroll: false });
   syncFromHash();
   addEventListener('scroll', () => S.view === 'repertuar' && $('#hero').classList.contains('is-paused') === false && scrollY > $('#hero').offsetHeight && scheduleHero(), { passive: true });
-  if (NATIVE) startInAppRefresh();
+  if (NATIVE) startInAppRefresh(fetched);
 }
 
 /** Aplikacja iOS: świeże dane przy każdym uruchomieniu i co 12 h, w tle — stary repertuar zostaje na ekranie. */
-async function startInAppRefresh() {
+async function startInAppRefresh(skipInitial = false) {
   try {
     const { startRefresh } = await import('./refresh.js');
     startRefresh({
+      skipInitial,
       onData: (data) => {
         prepare(data);
         renderHero();
