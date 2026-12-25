@@ -1,8 +1,7 @@
 # Trójkino
 
-Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Heliosa**
-(Gdańsk Forum, Gdańsk Metropolia, Gdynia Riviera) i **Gdyńskiego Centrum Filmowego**
-z ocenami z **Filmwebu**.
+Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Heliosa Gdynia**
+(Centrum Riviera) i **Gdyńskiego Centrum Filmowego** z ocenami z **Filmwebu**.
 
 ![Trójkino – tryb ciemny](docs/screenshot-dark.jpg)
 

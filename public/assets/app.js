@@ -491,7 +491,7 @@ function renderCinemas() {
       </article>`;
     })
     .join('');
-  root.innerHTML = `<div class="page-head"><div><h1>Kina</h1><p>Cztery kina, jeden repertuar: trzy Heliosy w Gdańsku i Gdyni oraz studyjne kino Gdyńskiego Centrum Filmowego.</p></div></div><div class="cinemas">${cards}</div>`;
+  root.innerHTML = `<div class="page-head"><div><h1>Kina</h1><p>Dwa kina, jeden repertuar: Helios Gdynia oraz studyjne kino Gdyńskiego Centrum Filmowego.</p></div></div><div class="cinemas">${cards}</div>`;
 }
 
 /* ───────── Stopka ───────── */
