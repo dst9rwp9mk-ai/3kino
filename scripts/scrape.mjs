@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Zbiera repertuar Heliosa (Gdańsk Forum, Gdańsk Metropolia, Gdynia) i GCF, dokleja oceny z Filmwebu
+// Zbiera repertuar Heliosa Gdynia i GCF, dokleja oceny z Filmwebu
 // i zapisuje wszystko do public/data/repertoire.json. Uruchamiane raz dziennie (patrz scripts/schedule.mjs).
 import fs from 'node:fs/promises';
 import path from 'node:path';

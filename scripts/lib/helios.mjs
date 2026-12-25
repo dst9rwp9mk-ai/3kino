@@ -5,8 +5,6 @@ const API = 'https://api.helios.pl/api/v1';
 
 /** Kina Heliosa w Trójmieście (id z API). */
 export const HELIOS_CINEMAS = [
-  { id: 'helios-forum', apiId: 13, name: 'Helios Forum', city: 'Gdańsk', place: 'Forum Gdańsk', color: 'c1' },
-  { id: 'helios-metropolia', apiId: 18, name: 'Helios Metropolia', city: 'Gdańsk', place: 'Galeria Metropolia', color: 'c2' },
   { id: 'helios-gdynia', apiId: 23, name: 'Helios Gdynia', city: 'Gdynia', place: 'Centrum Riviera', color: 'c3' },
 ];
 
