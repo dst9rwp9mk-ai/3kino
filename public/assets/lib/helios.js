@@ -1,5 +1,5 @@
 // Helios – publiczne API CMS-a (to samo, z którego korzysta helios.pl).
-import { getJson, pMap, htmlToText, clean, splitPeople, uniq } from './util.mjs';
+import { getJson, pMap, htmlToText, clean, splitPeople, uniq } from './util.js';
 
 const API = 'https://api.helios.pl/api/v1';
 

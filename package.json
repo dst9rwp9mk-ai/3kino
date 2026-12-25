@@ -8,8 +8,18 @@
   "scripts": {
     "scrape": "node scripts/scrape.mjs",
     "start": "node scripts/serve.mjs",
+    "ios:sync": "cap sync ios",
+    "ios:open": "cap open ios",
     "schedule:install": "node scripts/schedule.mjs install",
     "schedule:uninstall": "node scripts/schedule.mjs uninstall",
     "schedule:status": "node scripts/schedule.mjs status"
+  },
+  "dependencies": {
+    "@capacitor/app": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
   }
 }
