@@ -64,6 +64,12 @@ w pamięci urządzenia. Ekran od razu pokazuje poprzednie dane, a świeże wchod
 skończy (zwykle 40 s). Gdy któreś źródło zawiedzie, aplikacja zostaje przy poprzednim repertuarze,
 a stopka pokazuje „nie udało się odświeżyć”.
 
+Pierwsze uruchomienie nie potrzebuje wbudowanych danych: aplikacja pokazuje ekran „Pobieram
+repertuar…”, pobiera seanse z sieci i zapisuje je na urządzeniu. Jeśli nie ma internetu, wyświetla
+komunikat z przyciskiem „Spróbuj ponownie”. Katalog `ios/App/App/public` jest generowany przez
+`npm run ios:sync` i nie trafia do repozytorium, więc po sklonowaniu projektu zawsze uruchom tę
+komendę przed otwarciem Xcode.
+
 ## Odświeżanie danych
 
 ```bash
