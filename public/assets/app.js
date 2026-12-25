@@ -499,8 +499,9 @@ function renderFoot() {
   const g = DATA.generatedAt;
   const ageH = (new Date(`${NOW}:00Z`) - new Date(`${g}:00Z`)) / 36e5;
   const st = DATA.stats;
+  const syncState = SYNC.state === 'syncing' ? ' · <b>odświeżam…</b>' : SYNC.state === 'error' ? ' · <span class="stale">nie udało się odświeżyć — zostają poprzednie dane</span>' : '';
   $('#foot').innerHTML = `<div class="foot__in">
-    <span>Dane z <b>${esc(dayShort(g.slice(0, 10)))}, ${g.slice(11)}</b> · odświeżane raz dziennie${ageH > 36 ? ` · <span class="stale">dane mogą być nieaktualne (ostatnie odświeżenie ${Math.round(ageH / 24)} dni temu)</span>` : ''}</span>
+    <span>Dane z <b>${esc(dayShort(g.slice(0, 10)))}, ${g.slice(11)}</b> · ${NATIVE ? 'odświeżane przy starcie i co 12 h' : 'odświeżane raz dziennie'}${syncState}${ageH > 36 ? ` · <span class="stale">dane mogą być nieaktualne (ostatnie odświeżenie ${Math.round(ageH / 24)} dni temu)</span>` : ''}</span>
     <span><b>${st.films}</b> tytułów · <b>${nf.format(st.screenings)}</b> seansów · oceny Filmweb dla <b>${st.filmweb.matched}</b> pozycji</span>
     <span>Źródła: <a href="https://helios.pl" target="_blank" rel="noopener">helios.pl</a>, <a href="https://gcf.org.pl/kino-studyjne/" target="_blank" rel="noopener">gcf.org.pl</a>, <a href="https://www.filmweb.pl" target="_blank" rel="noopener">filmweb.pl</a>. Godziny mogą się zmienić — przed wyjściem sprawdź stronę kina.</span></div>`;
 }
@@ -885,7 +886,15 @@ function toggleTheme(e) {
 }
 
 /* ───────── Start ───────── */
+const NATIVE = !!window.Capacitor?.isNativePlatform?.();
+let SYNC = { state: 'idle' }; // stan odświeżania danych w aplikacji iOS
+
 async function load() {
+  if (NATIVE) {
+    // w aplikacji iOS repertuar leży w pamięci urządzenia (odświeżany przy starcie i co 12 h)
+    const local = (await import('./refresh.js')).cached();
+    if (local) return local;
+  }
   const res = await fetch('data/repertoire.json', { cache: 'no-cache' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
@@ -904,7 +913,9 @@ async function boot() {
     prepare(await load());
   } catch (err) {
     $('#hero').hidden = true;
-    $('#view-repertuar').innerHTML = `<div class="boot"><h2>Brak danych repertuaru</h2><p>Nie udało się wczytać pliku <b>data/repertoire.json</b> (${esc(err.message)}).<br>Uruchom zbieranie danych i odśwież stronę:</p><code>npm run scrape</code></div>`;
+    $('#view-repertuar').innerHTML = NATIVE
+      ? `<div class="boot"><h2>Brak danych repertuaru</h2><p>Nie udało się pobrać repertuaru (${esc(err.message)}).<br>Sprawdź połączenie z internetem i uruchom aplikację ponownie.</p></div>`
+      : `<div class="boot"><h2>Brak danych repertuaru</h2><p>Nie udało się wczytać pliku <b>data/repertoire.json</b> (${esc(err.message)}).<br>Uruchom zbieranie danych i odśwież stronę:</p><code>npm run scrape</code></div>`;
     return;
   }
   bind();
@@ -913,5 +924,27 @@ async function boot() {
   setView(store.get('view', 'repertuar'), { scroll: false });
   syncFromHash();
   addEventListener('scroll', () => S.view === 'repertuar' && $('#hero').classList.contains('is-paused') === false && scrollY > $('#hero').offsetHeight && scheduleHero(), { passive: true });
+  if (NATIVE) startInAppRefresh();
+}
+
+/** Aplikacja iOS: świeże dane przy każdym uruchomieniu i co 12 h, w tle — stary repertuar zostaje na ekranie. */
+async function startInAppRefresh() {
+  try {
+    const { startRefresh } = await import('./refresh.js');
+    startRefresh({
+      onData: (data) => {
+        prepare(data);
+        renderHero();
+        renderFoot();
+        rerender();
+      },
+      onStatus: (state) => {
+        SYNC = state;
+        renderFoot();
+      },
+    });
+  } catch (err) {
+    console.warn(`Odświeżanie w aplikacji: ${err.message}`);
+  }
 }
 boot();

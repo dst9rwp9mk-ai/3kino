@@ -1,5 +1,5 @@
 // Gdyńskie Centrum Filmowe – repertuar Kina Studyjnego parsowany z HTML (WordPress, bez API).
-import { getText, pMap, htmlToText, clean, decodeEntities, splitPeople, uniq } from './util.mjs';
+import { getText, pMap, htmlToText, clean, decodeEntities, splitPeople, uniq } from './util.js';
 
 const BASE = 'https://gcf.org.pl';
 

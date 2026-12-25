@@ -1,0 +1,10 @@
+{
+  "appId": "pl.trojkino.app",
+  "appName": "Trójkino",
+  "webDir": "public",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

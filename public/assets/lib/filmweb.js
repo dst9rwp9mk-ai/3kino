@@ -1,5 +1,5 @@
 // Filmweb – dopasowanie tytułu do bazy i pobranie ocen (publiczne API używane przez filmweb.pl).
-import { getJson, pMap, norm, surnames, clean, uniq, sleep } from './util.mjs';
+import { getJson, pMap, norm, surnames, clean, uniq, sleep } from './util.js';
 
 const FW = 'https://www.filmweb.pl/api/v1';
 const IMG = 'https://fwcdn.pl';

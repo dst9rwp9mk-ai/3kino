@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { getBuffer, pMap } from './util.mjs';
+import { getBuffer, pMap } from '../../public/assets/lib/util.js';
 
 const run = promisify(execFile);
 let sipsOk = process.platform === 'darwin';
