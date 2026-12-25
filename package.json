@@ -1,0 +1,15 @@
+{
+  "name": "trojkino",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Trójkino – agregat repertuaru kin Helios i GCF w Trójmieście z ocenami Filmwebu",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "scrape": "node scripts/scrape.mjs",
+    "start": "node scripts/serve.mjs",
+    "schedule:install": "node scripts/schedule.mjs install",
+    "schedule:uninstall": "node scripts/schedule.mjs uninstall",
+    "schedule:status": "node scripts/schedule.mjs status"
+  }
+}

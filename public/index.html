@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pl" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Trójkino — repertuar kin Trójmiasta</title>
+  <meta name="description" content="Wszystkie seanse Heliosa i Gdyńskiego Centrum Filmowego w jednym miejscu, z ocenami Filmwebu.">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script>
+    // motyw ustawiany przed pierwszym malowaniem – bez mignięcia
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('trojkino:theme'); } catch (e) {}
+      if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Przejdź do treści</a>
+
+  <header class="top" id="top">
+    <div class="top__in">
+      <a class="brand" href="#" data-view="repertuar" aria-label="Trójkino — strona główna">
+        <svg class="brand__mark" viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="13" cy="15" r="9"/><circle cx="27" cy="15" r="9"/><circle cx="20" cy="26.5" r="9"/>
+        </svg>
+        <span class="brand__name">Trójkino</span>
+      </a>
+      <nav class="nav" aria-label="Widoki">
+        <button class="nav__b" data-view="repertuar" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 5v14"/></svg><span>Repertuar</span></button>
+        <button class="nav__b" data-view="os"><svg viewBox="0 0 24 24"><path d="M3 6h10M7 12h14M3 18h8M17 4v4M11 16v4"/></svg><span>Oś dnia</span></button>
+        <button class="nav__b" data-view="premiery"><svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg><span>Premiery</span></button>
+        <button class="nav__b" data-view="kina"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.500"/></svg><span>Kina</span></button>
+        <i class="nav__ink" aria-hidden="true"></i>
+      </nav>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+        <input id="q" type="search" placeholder="Szukaj filmu, reżysera, aktora…" autocomplete="off" spellcheck="false" aria-label="Szukaj">
+        <kbd>/</kbd>
+      </label>
+      <button class="icon-b" id="theme" aria-label="Przełącz motyw jasny/ciemny" title="Motyw">
+        <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>
+        <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="hero" aria-label="Wyróżnione filmy"></section>
+
+    <section class="view" id="view-repertuar">
+      <div class="controls" id="controls">
+        <div class="days-wrap"><div class="days" id="days" role="tablist" aria-label="Dzień"></div></div>
+        <div class="bar">
+          <div class="chips" id="cinema-chips" aria-label="Kina"></div>
+          <div class="bar__r">
+            <button class="pill" id="filters-toggle" aria-expanded="false" aria-controls="filters">
+              <svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtry<b id="filters-n" hidden></b>
+            </button>
+            <label class="select"><span class="sr">Sortowanie</span>
+              <select id="sort">
+                <option value="pop">Najwięcej seansów</option>
+                <option value="rate">Najwyżej oceniane</option>
+                <option value="next">Najbliższy seans</option>
+                <option value="new">Najnowsze premiery</option>
+                <option value="az">Tytuł A–Z</option>
+              </select>
+            </label>
+            <div class="seg" id="layout" role="group" aria-label="Układ">
+              <button data-layout="list" title="Lista z seansami" aria-label="Lista z seansami"><svg viewBox="0 0 24 24"><path d="M4 6h4v4H4zM4 14h4v4H4zM11 7h9M11 15h9"/></svg></button>
+              <button data-layout="grid" title="Plakaty" aria-label="Plakaty"><svg viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="filters" id="filters"><div class="filters__in" id="filters-in"></div></div>
+      </div>
+      <div class="summary" id="summary" aria-live="polite"></div>
+      <div class="results" id="results"></div>
+    </section>
+
+    <section class="view" id="view-os" hidden></section>
+    <section class="view" id="view-premiery" hidden></section>
+    <section class="view" id="view-kina" hidden></section>
+  </main>
+
+  <footer class="foot" id="foot"></footer>
+
+  <dialog class="sheet" id="sheet" aria-label="Szczegóły filmu"></dialog>
+  <div class="tip" id="tip" role="tooltip" hidden></div>
+
+  <script type="module" src="assets/app.js"></script>
+</body>
+</html>

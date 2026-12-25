@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+*.tmp
+
+# Dane zebrane ze źródeł (repertuar, opisy, plakaty) — nie są częścią repozytorium,
+# każdy generuje je u siebie przez `npm run scrape`.
+public/data/
+data/
