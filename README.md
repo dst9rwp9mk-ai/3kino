@@ -3,26 +3,26 @@
 Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Heliosa Gdynia**
 (Centrum Riviera) i **Gdyńskiego Centrum Filmowego** z ocenami z **Filmwebu**.
 
-![Trójkino – tryb ciemny](docs/screenshot-dark.jpg)
+<img src="docs/screenshot-dark.png" alt="Trójkino – tryb ciemny" width="375">
 
 <details>
 <summary>Tryb jasny</summary>
 
-![Trójkino – tryb jasny](docs/screenshot-light.jpg)
+<img src="docs/screenshot-light.png" alt="Trójkino – tryb jasny" width="375">
 
 </details>
 
 ## Co potrafi
 
-- **Repertuar** — filmy na wybrany dzień z godzinami w podziale na kina; kliknięcie godziny otwiera zakup biletu.
-  Filtry: kino, format (2D/3D/IMAX/Dream/Atmos), wersja językowa, pora dnia, gatunek, minimalna ocena, ulubione.
-  Wyszukiwarka po tytule, reżyserze i obsadzie.
-- **Oś dnia** — wszystkie seanse dnia na osi czasu; długość paska odpowiada czasowi trwania filmu.
+- **Repertuar** — na górze kafelki wyboru kina (wszystkie, Helios Gdynia, GCF), pod nimi dni w jednym
+  przewijanym rzędzie i filmy z godzinami; stuknięcie godziny otwiera zakup biletu.
+  Wyszukiwarka po tytule, reżyserze i obsadzie, sortowanie oraz układ listy albo plakatów.
+- **Filtry** — panel z dolnego menu: pora dnia, wersja językowa, format (2D/3D/IMAX/Dream/Atmos),
+  minimalna ocena, rodzaj, ulubione, gatunek.
 - **Premiery** — zapowiedzi z datami i liczbą osób, które chcą zobaczyć film.
-- **Kina** — podsumowanie każdego kina.
 - **Karta filmu** — oceny użytkowników i krytyków, rozkład głosów, opis, zwiastun, data premiery,
   od kiedy film jest grany i do kiedy sięga ogłoszony plan seansów.
-- Tryb jasny i ciemny, wersja na telefon, ulubione zapamiętywane w przeglądarce.
+- Tryb jasny i ciemny przełączany w dolnym menu, wygląd dopasowany do iPhone'a, ulubione zapamiętywane na urządzeniu.
 
 ## Uruchomienie
 
