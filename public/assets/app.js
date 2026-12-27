@@ -1,4 +1,5 @@
 // Trójkino — logika strony. Bez zależności i bez kroku budowania: czyste moduły ES.
+import { LABELS, labelKind } from './labels.js';
 
 /* ───────── Narzędzia ───────── */
 const $ = (s, r = document) => r.querySelector(s);
@@ -70,7 +71,10 @@ const S = {
   layout: store.get('layout', 'list'),
   q: '',
   favs: new Set(store.get('favs', [])),
+  hidden: new Set(store.get('hidden', [])), // wyłączone w Ustawieniach: fw, mc, labels (wszystkie) albo label:<rodzaj>
 };
+const shown = (key) => !S.hidden.has(key);
+const labelShown = (kind) => shown('labels') && shown(`label:${kind}`);
 let DATA = null;
 let FILMS = [];
 let DAYS = [];
@@ -130,6 +134,8 @@ function filmPass(f) {
   if (S.q && !norm(S.q).split(/\s+/).every((w) => f._q.includes(w))) return false;
   return true;
 }
+/** Ocena do sortowania: Filmweb, a gdy jest wyłączony w Ustawieniach – Metacritic. */
+const sortRate = (f) => (shown('fw') ? f.fw?.rate : f.mc?.score) || 0;
 function visible(day = activeDay(), ignoreCinema = false) {
   const out = [];
   for (const f of FILMS) {
@@ -139,7 +145,7 @@ function visible(day = activeDay(), ignoreCinema = false) {
   }
   const cmp = {
     pop: (a, b) => b.shows.length - a.shows.length || (b.f.fw?.count || 0) - (a.f.fw?.count || 0),
-    rate: (a, b) => (b.f.fw?.rate || 0) - (a.f.fw?.rate || 0) || b.shows.length - a.shows.length,
+    rate: (a, b) => sortRate(b.f) - sortRate(a.f) || b.shows.length - a.shows.length,
     next: (a, b) => (a.shows[0].t < b.shows[0].t ? -1 : a.shows[0].t > b.shows[0].t ? 1 : 0),
     new: (a, b) => (b.f.premiereDate || '0').localeCompare(a.f.premiereDate || '0') || b.shows.length - a.shows.length,
     az: (a, b) => a.f.title.localeCompare(b.f.title, 'pl'),
@@ -158,15 +164,15 @@ const EXT = '<svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M11 7H6v11h11v
 const img = (src, alt = '', eager = false) =>
   src ? `<img src="${esc(src)}" alt="${esc(alt)}" ${eager ? '' : 'loading="lazy"'} decoding="async" onerror="this.remove()">` : '';
 
-function statusBadges(f, day) {
-  const out = [];
-  if (f.premiereDate) {
-    const d = diffDays(f.premiereDate, TODAY);
-    if (day && day !== 'all' && f.premiereDate === day) out.push('<span class="badge badge--hot">Premiera</span>');
-    else if (d < 0) out.push('<span class="badge badge--pre">Przedpremiera</span>');
-    else if (d <= 7 && f.kind === 'film' && (f.year || 0) >= +TODAY.slice(0, 4) - 1) out.push('<span class="badge badge--new">Nowość</span>');
-  }
-  return out.join('');
+const badge = (kind, name) => (labelShown(kind) ? `<span class="badge badge--${kind}">${esc(name)}</span>` : '');
+const tagBadges = (tags) => tags.map((t) => badge(labelKind(t), t)).filter(Boolean);
+function statusBadge(f, day) {
+  if (!f.premiereDate) return '';
+  const d = diffDays(f.premiereDate, TODAY);
+  if (day && day !== 'all' && f.premiereDate === day) return badge('premiere', 'Premiera');
+  if (d < 0) return badge('premiere', 'Przedpremiera');
+  if (d <= 7 && f.kind === 'film' && (f.year || 0) >= +TODAY.slice(0, 4) - 1) return badge('new', 'Nowość');
+  return '';
 }
 
 function timeChip(s, { withDay = false } = {}) {
@@ -186,7 +192,7 @@ function showsByCinema(shows) {
 
 const filmMeta = (f) => esc([f.year, f.duration && `${f.duration} min`, (f.genres || []).slice(0, 2).join(', '), f.age ? `${f.age}+` : null].filter(Boolean).join(', '));
 const rateLine = (f) => {
-  const rates = [f.fw?.rate && [fmtRate(f.fw.rate), 'Filmweb'], f.mc?.score && [f.mc.score, 'Metacritic']].filter(Boolean);
+  const rates = [shown('fw') && f.fw?.rate && [fmtRate(f.fw.rate), 'Filmweb'], shown('mc') && f.mc?.score && [f.mc.score, 'Metacritic']].filter(Boolean);
   return rates.length ? `<p class="rate">${rates.map(([v, name]) => `<span>${v} <small>${name}</small></span>`).join('')}</p>` : '';
 };
 
@@ -198,7 +204,7 @@ function filmCard({ f, shows: list }, day) {
     .map(([c, items]) => `<h4 class="ticket__cinema">${esc(shortCinema(c))}</h4><div class="times">${(all ? items.slice(0, PER_CINEMA) : items).map((s) => timeChip(s, { withDay: all })).join('')}</div>`)
     .join('');
   const more = all && groups.some(([, items]) => items.length > PER_CINEMA) ? `<button class="btn btn--wide" data-open="${f.id}">Wszystkie seanse (${list.length})</button>` : '';
-  const badges = statusBadges(f, day) + (f.tags || []).slice(0, 3).map((t) => `<span class="badge">${esc(t)}</span>`).join('');
+  const badges = statusBadge(f, day) + tagBadges(f.tags || []).slice(0, 3).join('');
   return `<article class="ticket" data-id="${f.id}">
     <div class="ticket__top film" data-open="${f.id}">
       <div class="poster">${img(f.poster)}</div>
@@ -270,7 +276,7 @@ function filtersHtml() {
     group('Pora dnia', 'tod', Object.entries(TOD_LABEL).map(([k, [label, sub]]) => [k, label, sub])),
     group('Wersja językowa', 'lang', ['napisy', 'dubbing', 'PL', 'lektor', 'UA'].filter((x) => has.lang.has(x)).map((x) => [x, LANG_LABEL[x]])),
     group('Format i sala', 'fmt', ['2D', '3D', 'IMAX', 'Dream', 'Atmos'].filter((x) => has.fmt.has(x)).map((x) => [x, x])),
-    group('Ocena Filmweb', 'minRate', [['0', 'Dowolna'], ['6', 'Od 6'], ['7', 'Od 7'], ['8', 'Od 8']]),
+    shown('fw') ? group('Ocena Filmweb', 'minRate', [['0', 'Dowolna'], ['6', 'Od 6'], ['7', 'Od 7'], ['8', 'Od 8']]) : '',
     group('Rodzaj', 'kind', [['all', 'Wszystko'], ['film', 'Filmy'], ['wydarzenie', 'Opera, balet, koncerty']]),
     group('Moja lista', 'favOnly', [['true', 'Tylko ulubione', titles(S.favs.size)]]),
     group('Gatunek', 'genres', genres.map(([g, n]) => [g, g, titles(n)])),
@@ -279,6 +285,7 @@ function filtersHtml() {
 
 function renderControls() {
   $('#days').innerHTML = daysHtml(S.day);
+  $('#sort [value="rate"]').disabled = !shown('fw') && !shown('mc');
   $('#sort').value = S.sort;
 }
 function renderResults() {
@@ -345,6 +352,35 @@ function renderPremieres() {
   $('#view-premiery').innerHTML = `<h1>Premiery</h1>${html || '<div class="empty"><h3>Brak zapowiedzi</h3></div>'}`;
 }
 
+/* ───────── Widok: ustawienia ───────── */
+function renderSettings() {
+  const theme = document.documentElement.dataset.theme;
+  const mode = (v, label) => `<button class="option" data-mode="${v}" aria-pressed="${v === theme}">${label}</button>`;
+  const toggle = (key, label) => `<button class="switch" role="switch" data-toggle="${key}" aria-checked="${shown(key)}"><span>${label}</span><i></i></button>`;
+  $('#view-ustawienia').innerHTML = `<h1>Ustawienia</h1>
+    <section class="sec"><h2>Wygląd</h2><div class="options">${mode('light', 'Tryb jasny')}${mode('dark', 'Tryb ciemny')}</div></section>
+    <section class="sec"><h2>Oceny</h2><div class="card switches">${toggle('fw', 'Filmweb')}${toggle('mc', 'Metacritic')}</div></section>
+    <section class="sec"><h2>Etykiety filmów</h2><div class="card switches">${toggle('labels', 'Pokazuj etykiety')}</div>
+      <div class="card switches" id="label-kinds" ${shown('labels') ? '' : 'hidden'}>${LABELS.map(([kind, name, about]) => toggle(`label:${kind}`, `<span class="badge badge--${kind}">${name}</span><small>${about}</small>`)).join('')}</div></section>`;
+}
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem('trojkino:theme', theme); // bez JSON-a: czyta to też skrypt w index.html
+  } catch {}
+  for (const b of $$('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === theme);
+}
+function toggleSetting(btn) {
+  const key = btn.dataset.toggle;
+  shown(key) ? S.hidden.add(key) : S.hidden.delete(key);
+  store.set('hidden', [...S.hidden]);
+  btn.setAttribute('aria-checked', shown(key));
+  $('#label-kinds').hidden = !shown('labels');
+  // filtr i sortowanie nie mogą działać według ocen, których nie widać
+  if (!shown('fw')) S.minRate = 0;
+  if (!shown('fw') && !shown('mc') && S.sort === 'rate') store.set('sort', (S.sort = 'pop'));
+}
+
 /* ───────── Stopka ───────── */
 function renderFoot() {
   const g = DATA.generatedAt;
@@ -383,10 +419,13 @@ function metacriticHtml(mc) {
     </div>${mc.split ? histHtml('Recenzje krytyków', ['Pozytywne', 'Mieszane', 'Negatywne'].map((name, i) => [`${name} ${mc.split[i]}`, mc.split[i]])) : ''}`;
 }
 function scoresHtml(f) {
-  if (!f.fw && !f.mc) return f.kind === 'wydarzenie' ? '' : '<section class="sec"><h2>Oceny</h2><p class="note">Nie znaleziono tego tytułu w Filmwebie ani w Metacritic.</p></section>';
-  const tab = (i, name) => `<button class="option" data-rates="${i}" aria-pressed="${!i}">${name}</button>`;
-  return `<section class="sec"><h2>Oceny</h2><div class="options">${tab(0, 'Filmweb')}${tab(1, 'Metacritic')}</div>
-    <div class="rates" id="rates"><div class="card">${filmwebHtml(f.fw)}</div><div class="card">${metacriticHtml(f.mc)}</div></div></section>`;
+  const sources = [['fw', 'Filmweb', filmwebHtml], ['mc', 'Metacritic', metacriticHtml]].filter(([key]) => shown(key));
+  const found = sources.some(([key]) => f[key]);
+  if (!sources.length || (!found && f.kind === 'wydarzenie')) return '';
+  if (!found && sources.length > 1) return '<section class="sec"><h2>Oceny</h2><p class="note">Nie znaleziono tego tytułu w Filmwebie ani w Metacritic.</p></section>';
+  const tabs = sources.map(([, name], i) => `<button class="option" data-rates="${i}" aria-pressed="${!i}">${name}</button>`).join('');
+  return `<section class="sec"><h2>${sources.length > 1 ? 'Oceny' : `Oceny ${sources[0][1]}`}</h2>${sources.length > 1 ? `<div class="options">${tabs}</div>` : ''}
+    <div class="rates" id="rates">${sources.map(([key, , html]) => `<div class="card">${html(f[key])}</div>`).join('')}</div></section>`;
 }
 const showRates = (i) => $('#rates').scrollTo({ left: $('#rates').children[i].offsetLeft, behavior: reduced ? 'auto' : 'smooth' });
 function markRates() {
@@ -397,7 +436,8 @@ function markRates() {
 
 function scheduleHtml(f) {
   const list = f.sc.filter((s) => s.t.startsWith(sheetDay));
-  const notes = [...new Set(list.map((s) => s.note).filter(Boolean))];
+  const noted = list.filter((s) => s.note && (!s.tags?.length || s.tags.some((t) => labelShown(labelKind(t)))));
+  const notes = [...new Set(noted.map((s) => s.note))];
   return `${showsByCinema(list)
     .map(([c, items]) => `<div class="card"><h4>${esc(CIN[c].name)}<small>${esc(CIN[c].place)}, ${esc(CIN[c].city)}</small></h4><div class="times">${items.map((s) => timeChip(s)).join('')}</div></div>`)
     .join('')}${notes.length ? `<p class="note">W tym dniu także w ramach: ${notes.map(esc).join(', ')}.</p>` : ''}`;
@@ -411,7 +451,7 @@ function sheetHtml(f) {
   const langs = hasShows ? [...new Set(f.sc.map((s) => s.lang).filter(Boolean))].map((l) => LANG_LABEL[l]) : [];
   const techs = hasShows ? [...new Set(f.sc.flatMap((s) => [s.fmt === '3D' ? '3D' : null, ...(s.tech || [])]).filter(Boolean))] : [];
   const desc = f.description && f.description !== f.plot ? f.description : '';
-  const badges = statusBadges(f) + [...(f.tags || []), ...techs].map((t) => `<span class="badge">${esc(t)}</span>`).join('');
+  const badges = statusBadge(f) + tagBadges(f.tags || []).join('') + techs.map((t) => badge('tech', t)).join('');
   const run = [];
   if (f.premiereDate) run.push(['Premiera', dayShort(f.premiereDate), f.premiereDate > TODAY ? `za ${diffDays(TODAY, f.premiereDate)} ${plural(diffDays(TODAY, f.premiereDate), 'dzień', 'dni', 'dni')}` : WD_LONG[parts(f.premiereDate).wd].toLowerCase()]);
   if (hasShows) {
@@ -504,13 +544,18 @@ const endTime = (t) => {
 };
 function renderCalendar() {
   const f = sheetFilm;
-  const picked = (s) => s.t === CAL.t && s.c === CAL.c;
   $('#cal-film').textContent = `${f.title}. Wybierz dzień i godzinę seansu.${f.duration ? '' : ' Kino nie podaje czasu trwania, więc koniec jest szacowany.'}`;
   $('#cal-list').innerHTML = showsByCinema(f.sc.filter((s) => s.t.startsWith(CAL.day)))
     .map(([c, items]) => `<div class="card"><h4>${esc(CIN[c].name)}<small>${esc(CIN[c].address || CIN[c].city)}</small></h4><div class="times">${items
-      .map((s) => `<button class="t" data-cal="${s.t}" data-c="${s.c}" aria-pressed="${picked(s)}">${s.t.slice(11)}<small>do ${endTime(s.t)}</small><small>${esc([s.fmt, ...(s.tech || []), LANG_SHORT[s.lang]].filter(Boolean).join(' '))}</small></button>`)
+      .map((s) => `<button class="t" data-cal="${s.t}" data-c="${s.c}" aria-pressed="false">${s.t.slice(11)}<small>do ${endTime(s.t)}</small></button>`)
       .join('')}</div></div>`)
     .join('');
+  renderCalendarPick();
+}
+/** Sam wybór godziny: lista zostaje, żeby przewinięty rząd nie wracał na początek. */
+function renderCalendarPick() {
+  const f = sheetFilm;
+  for (const b of $$('[data-cal]')) b.setAttribute('aria-pressed', b.dataset.cal === CAL.t && b.dataset.c === CAL.c);
   $('#cal-foot').innerHTML = CAL.t
     ? `<a class="btn btn--p btn--wide" href="api/calendar.ics?${esc(new URLSearchParams({ film: f.id, c: CAL.c, t: CAL.t }))}"><span>Dodaj do kalendarza<small>${esc(`${shortCinema(CAL.c)}, ${dayShort(CAL.day)}, ${CAL.t.slice(11)}–${endTime(CAL.t)}`)}</small></span></a>`
     : '<button class="btn btn--wide" disabled>Wybierz godzinę seansu</button>';
@@ -527,7 +572,7 @@ function openCalendar() {
 }
 
 /* ───────── Widoki i nawigacja ───────── */
-const RENDER = { repertuar: () => (renderControls(), renderResults()), premiery: renderPremieres };
+const RENDER = { repertuar: () => (renderControls(), renderResults()), premiery: renderPremieres, ustawienia: renderSettings };
 function setView(v) {
   if (!RENDER[v]) v = 'repertuar';
   S.view = v;
@@ -536,7 +581,7 @@ function setView(v) {
   RENDER[v]();
   scrollTo(0, 0);
   if (v === 'repertuar') centerSelectedDay($('#days'));
-  store.set('view', v);
+  if (v !== 'ustawienia') store.set('view', v); // strona ma się otwierać na filmach, nie na ustawieniach
 }
 const rerender = () => RENDER[S.view]();
 
@@ -567,10 +612,11 @@ function resetFilters(all = false) {
 /* ───────── Zdarzenia ───────── */
 function bind() {
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-view],[data-day],[data-cinema],[data-f],[data-open],[data-fav],[data-close],[data-trailer-play],[data-rates],[data-cal],#sync,#cal-open,#cal-close,#layout,#filters-open,#filters-show,#clear-filters,#reset-all,#desc-more,#theme');
+    const t = e.target.closest('[data-view],[data-day],[data-cinema],[data-f],[data-open],[data-fav],[data-close],[data-trailer-play],[data-rates],[data-cal],#sync,#cal-open,#cal-close,#layout,#filters-open,#filters-show,#clear-filters,#reset-all,#desc-more,[data-mode],[data-toggle]');
     if (!t) return;
     const d = t.dataset;
-    if (t.id === 'theme') return toggleTheme();
+    if (d.mode) return setTheme(d.mode);
+    if (d.toggle) return toggleSetting(t);
     if (t.id === 'filters-open') return openFilters();
     if (t.id === 'filters-show') return $('#filters').close();
     if (t.id === 'sync') return sync();
@@ -579,7 +625,7 @@ function bind() {
     if (d.rates) return showRates(+d.rates);
     if (d.cal) {
       Object.assign(CAL, { t: d.cal, c: d.c });
-      return renderCalendar();
+      return renderCalendarPick();
     }
     if (d.close !== undefined) return closeFilm();
     if (d.trailerPlay) return playTrailer(d.trailerPlay);
@@ -684,14 +730,6 @@ function bind() {
     if (nowWarsaw().slice(0, 13) !== NOW.slice(0, 13)) show(DATA); // ukryj seanse, które już się zaczęły
     sync(); // skrót na iPhonie zwykle wraca do otwartej strony, zamiast ładować ją od nowa
   });
-}
-
-function toggleTheme() {
-  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  try {
-    localStorage.setItem('trojkino:theme', next);
-  } catch {}
 }
 
 /* ───────── Dane: wczytanie i odświeżanie na serwerze ───────── */
