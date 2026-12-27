@@ -6,12 +6,3 @@ node_modules/
 # każdy generuje je u siebie przez `npm run scrape`.
 public/data/
 data/
-
-# Aplikacja iOS (Capacitor): zasoby webowe i zależności generowane przez `npm run ios:sync`
-ios/App/App/public/
-ios/App/App/capacitor.config.json
-ios/App/App/config.xml
-ios/App/Pods/
-ios/App/build/
-*.xcuserstate
-DerivedData/

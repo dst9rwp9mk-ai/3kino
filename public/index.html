@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Trójkino — repertuar kin Trójmiasta</title>
-  <meta name="description" content="Wszystkie seanse Heliosa i Gdyńskiego Centrum Filmowego w jednym miejscu, z ocenami Filmwebu.">
+  <meta name="description" content="Wszystkie seanse Heliosa i Gdyńskiego Centrum Filmowego w jednym miejscu, z ocenami Filmwebu i Metacritic.">
   <meta name="color-scheme" content="dark light">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Trójkino">
   <script>
     // motyw ustawiany przed pierwszym malowaniem – bez mignięcia
     (function () {
@@ -74,6 +76,15 @@
     <footer class="panel__foot"><button class="btn btn--p btn--wide" id="filters-show"></button></footer>
   </dialog>
   <dialog class="sheet" id="sheet" aria-label="Szczegóły filmu"></dialog>
+  <dialog class="sheet panel" id="calendar" aria-labelledby="calendar-title">
+    <header class="panel__head"><h2 id="calendar-title">Dodaj do kalendarza</h2><button class="btn" id="cal-close">Zamknij</button></header>
+    <div class="panel__scroll">
+      <p class="meta" id="cal-film"></p>
+      <div class="days" id="cal-days" role="tablist" aria-label="Dzień"></div>
+      <div class="sched" id="cal-list"></div>
+    </div>
+    <footer class="panel__foot" id="cal-foot"></footer>
+  </dialog>
 
   <script type="module" src="assets/app.js"></script>
 </body>

@@ -1,13 +1,12 @@
 #!/usr/bin/env node
-// Zbiera repertuar Heliosa Gdynia i GCF, dokleja oceny z Filmwebu, zapisuje dane dla strony.
-// Scalanie źródeł siedzi w `public/assets/lib/build.js` – ten sam kod odświeża dane w aplikacji iOS.
+// Zbiera repertuar Heliosa Gdynia i GCF, dokleja oceny z Filmwebu i Metacritic, zapisuje dane dla strony.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scrapeHelios } from '../public/assets/lib/helios.js';
-import { scrapeGcf } from '../public/assets/lib/gcf.js';
-import { buildRepertoire } from '../public/assets/lib/build.js';
-import { nowWarsaw } from '../public/assets/lib/util.js';
+import { scrapeHelios } from './lib/helios.js';
+import { scrapeGcf } from './lib/gcf.js';
+import { buildRepertoire } from './lib/build.js';
+import { nowWarsaw } from './lib/util.js';
 import { localizeImages } from './lib/images.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -15,6 +14,7 @@ const PUBLIC = path.join(ROOT, 'public');
 const OUT = path.join(PUBLIC, 'data/repertoire.json');
 const CACHE_DIR = path.join(ROOT, 'data');
 const FW_CACHE = path.join(CACHE_DIR, 'filmweb-cache.json');
+const MC_CACHE = path.join(CACHE_DIR, 'metacritic-cache.json');
 const HISTORY = path.join(CACHE_DIR, 'history.json');
 
 const log = (...a) => console.log(...a);
@@ -43,15 +43,17 @@ async function main() {
     throw new Error(`Źródło zwróciło pusty repertuar (Helios: ${helios.films.length}, GCF: ${gcf.films.length}) – zostawiam poprzednie dane.`);
   }
 
-  const { out, filmwebCache, history } = await buildRepertoire({
+  const { out, filmwebCache, metacriticCache, history } = await buildRepertoire({
     helios,
     gcf,
     filmwebCache: await readJson(FW_CACHE, {}),
+    metacriticCache: await readJson(MC_CACHE, {}),
     history: await readJson(HISTORY, {}),
     today,
     log,
   });
   await writeJson(FW_CACHE, filmwebCache, true);
+  await writeJson(MC_CACHE, metacriticCache, true);
   await writeJson(HISTORY, history, true);
 
   await localizeImages([...out.films, ...out.upcoming], PUBLIC, log);

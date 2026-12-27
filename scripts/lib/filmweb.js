@@ -106,7 +106,8 @@ export async function enrichWithFilmweb(items, cache, today, log = console.log) 
       if (!p) return;
 
       let rating = cache.rating[m.id];
-      try {
+      // repertuar odświeża się przy każdym otwarciu strony, oceny wystarczą raz dziennie
+      if (rating?.at !== today) try {
         const [r, c] = await Promise.all([
           getJson(`${FW}/film/${m.id}/rating`, { allow404: true, retries: 2 }),
           getJson(`${FW}/film/${m.id}/critics/rating`, { allow404: true, retries: 2 }),
@@ -129,6 +130,7 @@ export async function enrichWithFilmweb(items, cache, today, log = console.log) 
       item.fwMeta = {
         title: clean(p.title?.title),
         originalTitle: clean(p.originalTitle?.title),
+        internationalTitle: clean(p.internationalTitle?.title),
         year: p.year || null,
         duration: p.duration || null,
         directors: (p.directors || []).map((x) => clean(x.name)),

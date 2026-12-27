@@ -1,7 +1,7 @@
 # Trójkino
 
 Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Heliosa Gdynia**
-(Centrum Riviera) i **Gdyńskiego Centrum Filmowego** z ocenami z **Filmwebu**.
+(Centrum Riviera) i **Gdyńskiego Centrum Filmowego** z ocenami z **Filmwebu** i **Metacritic**.
 
 <img src="docs/screenshot-dark.png" alt="Trójkino – tryb ciemny" width="375">
 
@@ -20,57 +20,40 @@ Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Helios
 - **Filtry** — panel z dolnego menu: pora dnia, wersja językowa, format (2D/3D/IMAX/Dream/Atmos),
   minimalna ocena, rodzaj, ulubione, gatunek.
 - **Premiery** — zapowiedzi z datami i liczbą osób, które chcą zobaczyć film.
-- **Karta filmu** — oceny użytkowników i krytyków, rozkład głosów, opis, zwiastun, data premiery,
+- **Karta filmu** — oceny do wyboru: Filmweb albo Metacritic, opis, zwiastun, data premiery,
   od kiedy film jest grany i do kiedy sięga ogłoszony plan seansów.
+- **Dodaj do kalendarza** — wybór dnia, godziny i kina, a potem plik `.ics` z tytułem, adresem kina
+  i czasem trwania seansu, który otwiera Kalendarz na iPhonie.
 - Tryb jasny i ciemny przełączany w dolnym menu, wygląd dopasowany do iPhone'a, ulubione zapamiętywane na urządzeniu.
 
 ## Uruchomienie
 
-Wymagany tylko **Node 20+**. Strona nie ma zależności ani kroku budowania — `npm install`
-potrzebny jest dopiero do aplikacji iOS (Capacitor).
+Wymagany tylko **Node 20+**. Strona nie ma zależności ani kroku budowania.
 
 ```bash
 git clone https://github.com/DawidMazur/trojkino.git
 cd trojkino
-npm run scrape   # pobiera repertuar i oceny (~15 s, pierwszy raz około minuty)
-npm start        # http://localhost:4173
+npm start        # http://localhost:4173 (inny port: PORT=8080 npm start)
 ```
 
-Repozytorium zawiera sam kod — dane repertuaru każdy pobiera u siebie poleceniem `npm run scrape`.
-Bez tego kroku strona pokaże komunikat o braku danych.
+Repozytorium zawiera sam kod. Przy pierwszym otwarciu strony serwer sam pobiera repertuar
+(od pół minuty do kilku minut) i zapisuje go w `public/data/` oraz `data/`.
 
-Katalog `public/` to zwykła strona statyczna, więc zamiast `npm start` można go podać dowolnym serwerem
-(np. Laravel Herd, nginx).
+## Na serwerze i na iPhonie
 
-## Aplikacja iOS
+Uruchom `npm start` jako stałą usługę (systemd, pm2, Docker) za serwerem z HTTPS (np. nginx, Caddy).
+Katalogi `public/data/` i `data/` muszą być zapisywalne i trwałe. Samo podanie `public/` jako plików
+statycznych nie wystarczy: odświeżanie i pliki kalendarza obsługuje `scripts/serve.mjs`.
 
-Ta sama strona działa jako natywna aplikacja iOS — projekt Xcode leży w `ios/` (Capacitor),
-a repertuar odświeża się w telefonie **przy każdym uruchomieniu** oraz **co 12 h** (także po powrocie z tła).
-
-```bash
-npm install
-npm run scrape      # opcjonalnie: dane startowe wbudowane w aplikację
-npm run ios:sync    # kopiuje public/ do projektu Xcode
-npm run ios:open    # otwiera ios/App/App.xcworkspace w Xcode
-```
-
-W Xcode wybierz symulator albo podłączony iPhone i uruchom (⌘R). Do instalacji na własnym urządzeniu
-potrzebne jest konto Apple ID w Signing & Capabilities. Wymagane są macOS i Xcode; przy pierwszym
-otwarciu CocoaPods doinstaluje zależności natywne (`pod install`). Aplikacja wymaga iOS 16+.
-
-Odświeżanie: `public/assets/refresh.js` pobiera repertuar Heliosa i GCF w WebView (CapacitorHttp
-omija CORS), scala go tym samym kodem co `npm run scrape` (`public/assets/lib/build.js`) i zapisuje
-w pamięci urządzenia. Ekran od razu pokazuje poprzednie dane, a świeże wchodzą, gdy pobieranie się
-skończy (zwykle 40 s). Gdy któreś źródło zawiedzie, aplikacja zostaje przy poprzednim repertuarze,
-a stopka pokazuje „nie udało się odświeżyć”.
-
-Pierwsze uruchomienie nie potrzebuje wbudowanych danych: aplikacja pokazuje ekran „Pobieram
-repertuar…”, pobiera seanse z sieci i zapisuje je na urządzeniu. Jeśli nie ma internetu, wyświetla
-komunikat z przyciskiem „Spróbuj ponownie”. Katalog `ios/App/App/public` jest generowany przez
-`npm run ios:sync` i nie trafia do repozytorium, więc po sklonowaniu projektu zawsze uruchom tę
-komendę przed otwarciem Xcode.
+Skrót na iPhonie: otwórz adres strony w Safari, stuknij Udostępnij, potem „Do ekranu początkowego”.
 
 ## Odświeżanie danych
+
+Strona prosi serwer o świeży repertuar przy każdym otwarciu i po powrocie do niej; na samym dole jest też
+przycisk „Odśwież dane z kin”. Poprzedni repertuar zostaje na ekranie, aż nowy będzie gotowy (zwykle około pół minuty).
+Serwer pobiera dane najwyżej raz na 5 minut, a oceny Filmwebu i Metacritic raz dziennie.
+
+Dane można też pobierać bez otwierania strony:
 
 ```bash
 npm run scrape             # ręcznie
@@ -90,11 +73,12 @@ a strona pokazuje w stopce, że dane są nieaktualne.
 
 | Źródło  | Jak                                                                  | Plik                      |
 |---------|----------------------------------------------------------------------|---------------------------|
-| Helios  | API `api.helios.pl/api/v1` — to samo, z którego korzysta helios.pl   | `public/assets/lib/helios.js`  |
-| GCF     | parsowanie stron `gcf.org.pl/kino-studyjne` (lista, strony filmów, dni) | `public/assets/lib/gcf.js`  |
-| Filmweb | `filmweb.pl/api/v1` — wyszukanie tytułu, potem oceny                 | `public/assets/lib/filmweb.js` |
+| Helios  | API `api.helios.pl/api/v1` — to samo, z którego korzysta helios.pl   | `scripts/lib/helios.js` |
+| GCF     | parsowanie stron `gcf.org.pl/kino-studyjne` (lista, strony filmów, dni) | `scripts/lib/gcf.js` |
+| Filmweb | `filmweb.pl/api/v1` — wyszukanie tytułu, potem oceny                 | `scripts/lib/filmweb.js` |
+| Metacritic | `backend.metacritic.com` — tytuł międzynarodowy i rok, potem oceny | `scripts/lib/metacritic.js` |
 
-Scalanie (`public/assets/lib/build.js`, używane przez `scripts/scrape.mjs` i aplikację iOS): ten sam film z różnych kin łączony jest po tytule i reżyserze,
+Scalanie (`scripts/lib/build.js`): ten sam film z różnych kin łączony jest po tytule i reżyserze,
 ukraińskie wersje Heliosa trafiają pod film główny, a dopiski GCF w tytule („| NAPISY”, „| BALET W KINIE”)
 stają się wersją językową albo etykietą cyklu. Dopasowania Filmwebu są zapamiętywane w
 `data/filmweb-cache.json`, a `data/history.json` pamięta, od kiedy tytuł jest na afiszu.
@@ -109,21 +93,18 @@ Dwie rzeczy, o których warto wiedzieć:
 
 ```
 public/            strona (index.html, assets/app.js, assets/styles.css)
-public/assets/lib/ źródła danych: helios, gcf, filmweb + scalanie (wspólne dla CLI i aplikacji)
-public/assets/refresh.js  odświeżanie danych w aplikacji iOS
 public/data/       wygenerowane dane i obrazy (poza repozytorium)
 scripts/scrape.mjs zbieranie i zapisywanie danych (CLI)
-scripts/lib/images.mjs  lokalne kopie plakatów
-scripts/serve.mjs  prosty serwer statyczny
+scripts/lib/       źródła danych, scalanie, plakaty, odświeżanie i pliki kalendarza
+scripts/serve.mjs  serwer strony
 scripts/schedule.mjs  codzienne odświeżanie (launchd)
-ios/               projekt Xcode aplikacji (Capacitor)
 ```
 
 ## Zastrzeżenia
 
-Projekt hobbystyczny, do użytku prywatnego. Nie jest powiązany z Heliosem, Gdyńskim Centrum Filmowym
-ani Filmwebem. Korzysta z nieoficjalnych, nieudokumentowanych interfejsów tych serwisów, które mogą się
+Projekt hobbystyczny, do użytku prywatnego. Nie jest powiązany z Heliosem, Gdyńskim Centrum Filmowym,
+Filmwebem ani Metacritic. Korzysta z nieoficjalnych, nieudokumentowanych interfejsów tych serwisów, które mogą się
 zmienić albo przestać działać. Repertuar, opisy, plakaty i oceny należą do ich właścicieli — dlatego
-nie ma ich w repozytorium. Scraper odpytuje źródła raz dziennie; nie zwiększaj tej częstotliwości.
+nie ma ich w repozytorium. Serwer pobiera repertuar najwyżej raz na 5 minut; nie zwiększaj tej częstotliwości.
 
 Kod na licencji [MIT](LICENSE).
