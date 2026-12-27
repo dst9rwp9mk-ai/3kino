@@ -1,43 +1,51 @@
-# Simple workflow for deploying static content to GitHub Pages
-name: Deploy static content to Pages
+name: Pobierz repertuar i opublikuj stronę
 
 on:
-  # Runs on pushes targeting the default branch
   push:
     branches: ["main"]
-
-  # Allows you to run this workflow manually from the Actions tab
+  schedule:
+    # Uruchamia się automatycznie codziennie o 7:00 czasu polskiego (6:00 UTC)
+    - cron: '0 6 * * *'
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
-  # Single deploy job since we're just deploying
   deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Pobierz kod repozytorium
         uses: actions/checkout@v4
-      - name: Setup Pages
+
+      - name: Skonfiguruj Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Zainstaluj zależności (jeśli są)
+        run: npm install --no-audit --no-fund || true
+
+      - name: Pobierz aktualny repertuar kin
+        run: npm run scrape
+
+      - name: Konfiguracja GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Upload artifact
+
+      - name: Spakuj folder public z danymi
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
-                 path: './public'
-      - name: Deploy to GitHub Pages
+          path: './public'
+
+      - name: Opublikuj na GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v4
