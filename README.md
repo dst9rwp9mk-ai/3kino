@@ -24,7 +24,9 @@ Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Helios
   od kiedy film jest grany i do kiedy sięga ogłoszony plan seansów.
 - **Dodaj do kalendarza** — wybór dnia, godziny i kina, a potem plik `.ics` z tytułem, adresem kina
   i czasem trwania seansu, który otwiera Kalendarz na iPhonie.
-- Tryb jasny i ciemny przełączany w dolnym menu, wygląd dopasowany do iPhone'a, ulubione zapamiętywane na urządzeniu.
+- **Ustawienia** — tryb jasny albo ciemny, widoczność ocen Filmwebu i Metacritic oraz kolorowych etykiet
+  filmów (Nowość, Kino Kobiet, Helios dla Dzieci i inne), każdego rodzaju osobno.
+- Wygląd dopasowany do iPhone'a, ulubione i ustawienia zapamiętywane na urządzeniu.
 
 ## Uruchomienie
 

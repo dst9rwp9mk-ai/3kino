@@ -27,12 +27,6 @@ function fold(line) {
 
 export function screeningIcs(film, cinema, s) {
   const start = warsawToUtc(s.t);
-  const info = [
-    [s.fmt, ...(s.tech || []), s.lang].filter(Boolean).join(', '),
-    s.hall && `Sala ${s.hall}`,
-    !film.duration && 'Kino nie podaje czasu trwania, godzina zakończenia jest szacowana.',
-    s.url && `Bilety: ${s.url}`,
-  ].filter(Boolean);
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -46,7 +40,6 @@ export function screeningIcs(film, cinema, s) {
     `DTEND:${stamp(start + (film.duration || DEFAULT_MINUTES) * 6e4)}`,
     `SUMMARY:${text(`Kino: ${film.title} ${s.t.slice(11)}`)}`,
     `LOCATION:${text([cinema.name, cinema.place, cinema.address || cinema.city].filter(Boolean).join(', '))}`,
-    `DESCRIPTION:${text(info.join('\n'))}`,
     'END:VEVENT',
     'END:VCALENDAR',
     '',
