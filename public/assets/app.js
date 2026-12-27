@@ -151,6 +151,7 @@ const filterCount = () => S.fmt.size + S.lang.size + S.tod.size + S.genres.size 
 /* ───────── Klocki HTML ───────── */
 const fmtRate = (r) => r.toFixed(1).replace('.', ',');
 const HEART = '<svg viewBox="0 0 24 24"><path d="M12 20.500s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.600a4.300 4.300 0 0 1 7.500 2.700c0 5.600-7.500 10.200-7.500 10.200z"/></svg>';
+const CALENDAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M12 12.500v5M9.500 15h5"/></svg>';
 const CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const EXT = '<svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M11 7H6v11h11v-5"/></svg>';
 
@@ -184,7 +185,10 @@ function showsByCinema(shows) {
 }
 
 const filmMeta = (f) => esc([f.year, f.duration && `${f.duration} min`, (f.genres || []).slice(0, 2).join(', '), f.age ? `${f.age}+` : null].filter(Boolean).join(', '));
-const rateLine = (rate) => (rate ? `<p class="rate">${fmtRate(rate)} <small>Filmweb</small></p>` : '');
+const rateLine = (f) => {
+  const rates = [f.fw?.rate && [fmtRate(f.fw.rate), 'Filmweb'], f.mc?.score && [f.mc.score, 'Metacritic']].filter(Boolean);
+  return rates.length ? `<p class="rate">${rates.map(([v, name]) => `<span>${v} <small>${name}</small></span>`).join('')}</p>` : '';
+};
 
 const PER_CINEMA = 3; // tyle najbliższych godzin na kino pokazuje karta, gdy wybrane są wszystkie dni
 function filmCard({ f, shows: list }, day) {
@@ -201,7 +205,7 @@ function filmCard({ f, shows: list }, day) {
       <div class="film__body">
         <h3><button data-open="${f.id}">${esc(f.title)}</button></h3>
         <p class="meta">${filmMeta(f)}</p>
-        ${rateLine(f.fw?.rate)}
+        ${rateLine(f)}
         ${badges ? `<div class="badges">${badges}</div>` : ''}
       </div>
       ${favBtn(f.id)}
@@ -211,7 +215,7 @@ function filmCard({ f, shows: list }, day) {
 }
 const filmTile = ({ f, shows: list }) => `<button class="tile" data-open="${f.id}">
     <span class="poster">${img(f.poster)}</span>
-    <h3>${esc(f.title)}</h3><p class="meta">${f.fw?.rate ? `${fmtRate(f.fw.rate)}, ` : ''}${showCount(list.length)}</p>
+    <h3>${esc(f.title)}</h3>${rateLine(f)}<p class="meta">${showCount(list.length)}</p>
   </button>`;
 const favBtn = (id) => `<button class="fav" data-fav="${id}" aria-pressed="${S.favs.has(id)}" aria-label="Dodaj do ulubionych" title="Chcę zobaczyć">${HEART}</button>`;
 
@@ -308,7 +312,7 @@ function renderHero(list) {
   root.hidden = !picks.length;
   root.innerHTML = picks
     .map(({ f, shows: [next] }) => `<article class="ticket">
-      <div class="ticket__top" data-open="${f.id}"><div class="hero__img">${img(f.backdrop)}</div><h3>${esc(f.title)}</h3><p class="meta">Filmweb ${fmtRate(f.fw.rate)}, ${filmMeta(f)}</p></div>
+      <div class="ticket__top" data-open="${f.id}"><div class="hero__img">${img(f.backdrop)}</div><h3>${esc(f.title)}</h3><p class="meta">${filmMeta(f)}</p>${rateLine(f)}</div>
       <div class="ticket__bottom hero__cta"><button class="btn btn--p" data-open="${f.id}"><span>Seanse i bilety<small>najbliższy ${esc(relDay(next.t.slice(0, 10)).toLowerCase())} ${next.t.slice(11)}</small></span></button>${f.trailer ? `<button class="btn" data-open="${f.id}" data-trailer="1">Zwiastun</button>` : ''}</div>
     </article>`)
     .join('');
@@ -346,31 +350,49 @@ function renderFoot() {
   const g = DATA.generatedAt;
   const ageH = (new Date(`${NOW}:00Z`) - new Date(`${g}:00Z`)) / 36e5;
   const st = DATA.stats;
-  const syncState = SYNC.state === 'syncing' ? ' · <b>odświeżam…</b>' : SYNC.state === 'error' ? ' · <span class="stale">nie udało się odświeżyć — zostają poprzednie dane</span>' : '';
+  const failed = SYNC === 'error' ? ' · <span class="stale">nie udało się odświeżyć, zostają poprzednie dane</span>' : SYNC === 'ok' ? ' · dane są aktualne' : '';
   $('#foot').innerHTML = `<div class="foot__in">
-    <span>Dane z <b>${esc(dayShort(g.slice(0, 10)))}, ${g.slice(11)}</b> · ${NATIVE ? 'odświeżane przy starcie i co 12 h' : 'odświeżane raz dziennie'}${syncState}${ageH > 36 ? ` · <span class="stale">dane mogą być nieaktualne (ostatnie odświeżenie ${Math.round(ageH / 24)} dni temu)</span>` : ''}</span>
-    <span><b>${st.films}</b> tytułów · <b>${nf.format(st.screenings)}</b> seansów · oceny Filmweb dla <b>${st.filmweb.matched}</b> pozycji</span>
-    <span>Źródła: <a href="https://helios.pl" target="_blank" rel="noopener">helios.pl</a>, <a href="https://gcf.org.pl/kino-studyjne/" target="_blank" rel="noopener">gcf.org.pl</a>, <a href="https://www.filmweb.pl" target="_blank" rel="noopener">filmweb.pl</a>. Godziny mogą się zmienić — przed wyjściem sprawdź stronę kina.</span></div>`;
+    <button class="btn btn--wide" id="sync" ${SYNC === 'syncing' ? 'disabled' : ''}>${SYNC === 'syncing' ? 'Pobieram dane z kin…' : 'Odśwież dane z kin'}</button>
+    <span role="status">Dane z <b>${esc(dayShort(g.slice(0, 10)))}, ${g.slice(11)}</b> · odświeżane przy każdym otwarciu${failed}${ageH > 36 ? ` · <span class="stale">dane mogą być nieaktualne (ostatnie odświeżenie ${Math.round(ageH / 24)} dni temu)</span>` : ''}</span>
+    <span><b>${st.films}</b> tytułów · <b>${nf.format(st.screenings)}</b> seansów · oceny Filmweb dla <b>${st.filmweb.matched}</b>, Metacritic dla <b>${st.metacritic?.matched || 0}</b> pozycji</span>
+    <span>Źródła: <a href="https://helios.pl" target="_blank" rel="noopener">helios.pl</a>, <a href="https://gcf.org.pl/kino-studyjne/" target="_blank" rel="noopener">gcf.org.pl</a>, <a href="https://www.filmweb.pl" target="_blank" rel="noopener">filmweb.pl</a>, <a href="https://www.metacritic.com" target="_blank" rel="noopener">metacritic.com</a>. Godziny mogą się zmienić — przed wyjściem sprawdź stronę kina.</span></div>`;
 }
 
 /* ───────── Karta filmu ───────── */
 const sheet = $('#sheet');
 let sheetDay = null;
+let sheetFilm = null; // film z otwartej karty; zostaje nawet, gdy odświeżone dane już go nie mają
+const factCell = (label, value, sub) => `<div><span>${label}</span><b>${value}</b><small>${sub}</small></div>`;
+function histHtml(label, bars) {
+  const max = Math.max(...bars.map(([, v]) => v), 1);
+  return `<div class="hist" style="--n:${bars.length}" aria-label="${label}">${bars.map(([name, v]) => `<div class="${v === max ? 'is-max' : ''}" title="${name}: ${nf.format(v)}"><i style="--h:${(v / max).toFixed(3)}"></i>${name}</div>`).join('')}</div>`;
+}
+function filmwebHtml(fw) {
+  if (!fw) return '<p class="note">Nie znaleziono tego tytułu w Filmwebie.</p>';
+  return `<div class="facts">
+      ${factCell('Użytkownicy', fw.rate ? fmtRate(fw.rate) : 'Brak', fw.count ? `${nf.format(fw.count)} ${plural(fw.count, 'ocena', 'oceny', 'ocen')}` : 'jeszcze bez ocen')}
+      ${factCell('Krytycy', fw.criticsRate ? fmtRate(fw.criticsRate) : 'Brak', fw.criticsCount ? `${fw.criticsCount} ${plural(fw.criticsCount, 'recenzja', 'recenzje', 'recenzji')}` : 'jeszcze bez ocen')}
+      ${fw.wantToSee ? factCell('Chce zobaczyć', nf.format(fw.wantToSee), 'użytkowników Filmwebu') : ''}
+    </div>${fw.votes ? histHtml('Rozkład ocen', fw.votes.map((v, i) => [i + 1, v])) : ''}`;
+}
+function metacriticHtml(mc) {
+  if (!mc) return '<p class="note">Nie znaleziono tego tytułu w Metacritic.</p>';
+  return `<div class="facts">
+      ${factCell('Metascore', mc.score || 'Brak', mc.score ? `na 100, ${mc.count} ${plural(mc.count, 'recenzja', 'recenzje', 'recenzji')}` : 'za mało recenzji')}
+      ${factCell('Użytkownicy', mc.user ? fmtRate(mc.user) : 'Brak', mc.user ? `${nf.format(mc.userCount)} ${plural(mc.userCount, 'ocena', 'oceny', 'ocen')}` : 'jeszcze bez ocen')}
+    </div>${mc.split ? histHtml('Recenzje krytyków', ['Pozytywne', 'Mieszane', 'Negatywne'].map((name, i) => [`${name} ${mc.split[i]}`, mc.split[i]])) : ''}`;
+}
 function scoresHtml(f) {
-  const fw = f.fw;
-  if (!fw) return f.kind === 'wydarzenie' ? '' : '<section class="sec"><p class="note">Nie znaleziono tego tytułu w Filmwebie, więc nie ma ocen.</p></section>';
-  const votes = fw.votes;
-  const maxV = votes ? Math.max(...votes) : 0;
-  const hist = votes
-    ? `<div class="hist" aria-label="Rozkład ocen">${votes.map((v, i) => `<div class="${v === maxV ? 'is-max' : ''}" title="${i + 1}/10 — ${nf.format(v)} ${plural(v, 'głos', 'głosy', 'głosów')}"><i style="--h:${(v / maxV).toFixed(3)}"></i>${i + 1}</div>`).join('')}</div>`
-    : '';
-  const cell = (label, value, sub) => `<div><span>${label}</span><b>${value}</b><small>${sub}</small></div>`;
-  return `<section class="sec"><h2>Oceny</h2><div class="card">
-    <div class="facts">
-      ${cell('Filmweb', fw.rate ? fmtRate(fw.rate) : 'Brak', fw.count ? `${nf.format(fw.count)} ${plural(fw.count, 'ocena', 'oceny', 'ocen')}` : 'jeszcze bez ocen')}
-      ${cell('Krytycy', fw.criticsRate ? fmtRate(fw.criticsRate) : 'Brak', fw.criticsCount ? `${fw.criticsCount} ${plural(fw.criticsCount, 'recenzja', 'recenzje', 'recenzji')}` : 'jeszcze bez ocen')}
-      ${fw.wantToSee ? cell('Chce zobaczyć', nf.format(fw.wantToSee), 'użytkowników Filmwebu') : ''}
-    </div>${hist}</div></section>`;
+  if (!f.fw && !f.mc) return f.kind === 'wydarzenie' ? '' : '<section class="sec"><h2>Oceny</h2><p class="note">Nie znaleziono tego tytułu w Filmwebie ani w Metacritic.</p></section>';
+  const tab = (i, name) => `<button class="option" data-rates="${i}" aria-pressed="${!i}">${name}</button>`;
+  return `<section class="sec"><h2>Oceny</h2><div class="options">${tab(0, 'Filmweb')}${tab(1, 'Metacritic')}</div>
+    <div class="rates" id="rates"><div class="card">${filmwebHtml(f.fw)}</div><div class="card">${metacriticHtml(f.mc)}</div></div></section>`;
+}
+const showRates = (i) => $('#rates').scrollTo({ left: $('#rates').children[i].offsetLeft, behavior: reduced ? 'auto' : 'smooth' });
+function markRates() {
+  const root = $('#rates');
+  const i = Math.round(root.scrollLeft / root.clientWidth);
+  for (const b of $$('[data-rates]')) b.setAttribute('aria-pressed', +b.dataset.rates === i);
 }
 
 function scheduleHtml(f) {
@@ -399,16 +421,16 @@ function sheetHtml(f) {
     run.push(['W planie', showCount(f.sc.length), `${cinemas} ${plural(cinemas, 'kino', 'kina', 'kin')}`]);
   }
   const people = [['Reżyseria', f.directors], ['Obsada', f.cast], ['Wersje', langs]].filter(([, v]) => v?.length);
-  const links = (f.links || []).map((l) => [l.url, l.label]).concat(f.fw ? [[f.fw.url, 'Filmweb']] : []);
+  const links = (f.links || []).map((l) => [l.url, l.label]).concat(f.fw ? [[f.fw.url, 'Filmweb']] : [], f.mc ? [[f.mc.url, 'Metacritic']] : []);
   return `<button class="close" data-close aria-label="Zamknij">${CLOSE}</button>
   <div class="sheet__scroll">
     <div class="sheet__hero" id="sheet-hero">${img(f.backdrop, '', true)}</div>
     <div class="sheet__main">
       <div class="film"><div class="poster">${img(f.poster, `Plakat: ${f.title}`, true)}</div>
-        <div class="film__body"><h2 class="sheet__title">${esc(f.title)}</h2>${f.originalTitle ? `<p class="meta">${esc(f.originalTitle)}</p>` : ''}<p class="meta">${esc(facts.join(', '))}</p>${rateLine(f.fw?.rate)}</div></div>
+        <div class="film__body"><h2 class="sheet__title">${esc(f.title)}</h2>${f.originalTitle ? `<p class="meta">${esc(f.originalTitle)}</p>` : ''}<p class="meta">${esc(facts.join(', '))}</p>${rateLine(f)}</div></div>
       ${badges ? `<div class="badges">${badges}</div>` : ''}
       <div class="actions">${f.trailer ? `<button class="btn btn--p" data-trailer-play="${esc(f.trailer)}">Zwiastun</button>` : ''}${byId.get(f.id)?.sc ? `<button class="btn" data-fav="${f.id}" aria-pressed="${S.favs.has(f.id)}">${HEART}<span>${S.favs.has(f.id) ? 'Na mojej liście' : 'Chcę zobaczyć'}</span></button>` : ''}</div>
-      <section class="sec"><h2>Seanse</h2>${hasShows ? `<div class="days" id="sched-days" role="tablist" aria-label="Dzień">${daysHtml(sheetDay, { all: false, source: [f] })}</div><div id="sched-list">${scheduleHtml(f)}</div>` : '<p class="note">Seanse nie są jeszcze w sprzedaży. Repertuar pojawi się bliżej premiery.</p>'}</section>
+      <section class="sec"><h2>Seanse</h2>${hasShows ? `<div class="days" id="sched-days" role="tablist" aria-label="Dzień">${daysHtml(sheetDay, { all: false, source: [f] })}</div><div class="sched" id="sched-list">${scheduleHtml(f)}</div><button class="btn btn--wide" id="cal-open">${CALENDAR}Dodaj do kalendarza</button>` : '<p class="note">Seanse nie są jeszcze w sprzedaży. Repertuar pojawi się bliżej premiery.</p>'}</section>
       ${f.plot || desc ? `<section class="sec"><h2>O filmie</h2>${f.plot ? `<p>${esc(f.plot)}</p>` : ''}${desc ? `<p class="desc" id="desc">${esc(desc)}</p><button class="btn btn--wide" id="desc-more">Rozwiń opis kina</button>` : ''}</section>` : ''}
       ${f.parts ? `<section class="sec"><h2>W programie</h2><p>${esc(f.parts.join(', '))}</p></section>` : ''}
       ${people.length ? `<section class="sec"><h2>Twórcy i wersje</h2><dl class="card people">${people.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v.join(', '))}</dd>`).join('')}</dl></section>` : ''}
@@ -424,9 +446,10 @@ function showFilm(id, { trailer = false } = {}) {
   if (!f) return false;
   const days = f.sc?.length ? [...new Set(f.sc.map((s) => s.t.slice(0, 10)))] : [];
   sheetDay = days.includes(S.day) ? S.day : days[0] || null;
-  sheet.dataset.id = id;
+  sheetFilm = f;
   sheet.classList.remove('is-closing');
   sheet.innerHTML = sheetHtml(f);
+  $('#rates')?.addEventListener('scroll', markRates, { passive: true });
   if (!sheet.open) sheet.showModal();
   $('.sheet__scroll', sheet).scrollTop = 0;
   if ($('#sched-days')) centerSelectedDay($('#sched-days'));
@@ -436,6 +459,7 @@ function showFilm(id, { trailer = false } = {}) {
 }
 function hideFilm() {
   if (!sheet.open || sheet.classList.contains('is-closing')) return;
+  $('#calendar').close();
   const done = () => {
     sheet.classList.remove('is-closing');
     sheet.close();
@@ -469,6 +493,37 @@ function playTrailer(code) {
   box.classList.add('has-video');
   box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${code}?autoplay=1&rel=0" title="Zwiastun" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
   $('.sheet__scroll', sheet).scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ───────── Dodawanie seansu do kalendarza ───────── */
+const DEFAULT_MINUTES = 120; // ta sama wartość co w scripts/lib/calendar.js
+const CAL = { day: null, t: null, c: null };
+const endTime = (t) => {
+  const m = mins(t) + (sheetFilm.duration || DEFAULT_MINUTES);
+  return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+function renderCalendar() {
+  const f = sheetFilm;
+  const picked = (s) => s.t === CAL.t && s.c === CAL.c;
+  $('#cal-film').textContent = `${f.title}. Wybierz dzień i godzinę seansu.${f.duration ? '' : ' Kino nie podaje czasu trwania, więc koniec jest szacowany.'}`;
+  $('#cal-list').innerHTML = showsByCinema(f.sc.filter((s) => s.t.startsWith(CAL.day)))
+    .map(([c, items]) => `<div class="card"><h4>${esc(CIN[c].name)}<small>${esc(CIN[c].address || CIN[c].city)}</small></h4><div class="times">${items
+      .map((s) => `<button class="t" data-cal="${s.t}" data-c="${s.c}" aria-pressed="${picked(s)}">${s.t.slice(11)}<small>do ${endTime(s.t)}</small><small>${esc([s.fmt, ...(s.tech || []), LANG_SHORT[s.lang]].filter(Boolean).join(' '))}</small></button>`)
+      .join('')}</div></div>`)
+    .join('');
+  $('#cal-foot').innerHTML = CAL.t
+    ? `<a class="btn btn--p btn--wide" href="api/calendar.ics?${esc(new URLSearchParams({ film: f.id, c: CAL.c, t: CAL.t }))}"><span>Dodaj do kalendarza<small>${esc(`${shortCinema(CAL.c)}, ${dayShort(CAL.day)}, ${CAL.t.slice(11)}–${endTime(CAL.t)}`)}</small></span></a>`
+    : '<button class="btn btn--wide" disabled>Wybierz godzinę seansu</button>';
+}
+function pickCalendarDay(day) {
+  Object.assign(CAL, { day, t: null, c: null });
+  $('#cal-days').innerHTML = daysHtml(day, { all: false, source: [sheetFilm] });
+  renderCalendar();
+}
+function openCalendar() {
+  pickCalendarDay(sheetDay);
+  $('#calendar').showModal();
+  centerSelectedDay($('#cal-days'));
 }
 
 /* ───────── Widoki i nawigacja ───────── */
@@ -512,12 +567,20 @@ function resetFilters(all = false) {
 /* ───────── Zdarzenia ───────── */
 function bind() {
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-view],[data-day],[data-cinema],[data-f],[data-open],[data-fav],[data-close],[data-trailer-play],#layout,#filters-open,#filters-show,#clear-filters,#reset-all,#desc-more,#theme');
+    const t = e.target.closest('[data-view],[data-day],[data-cinema],[data-f],[data-open],[data-fav],[data-close],[data-trailer-play],[data-rates],[data-cal],#sync,#cal-open,#cal-close,#layout,#filters-open,#filters-show,#clear-filters,#reset-all,#desc-more,#theme');
     if (!t) return;
     const d = t.dataset;
     if (t.id === 'theme') return toggleTheme();
     if (t.id === 'filters-open') return openFilters();
     if (t.id === 'filters-show') return $('#filters').close();
+    if (t.id === 'sync') return sync();
+    if (t.id === 'cal-open') return openCalendar();
+    if (t.id === 'cal-close') return $('#calendar').close();
+    if (d.rates) return showRates(+d.rates);
+    if (d.cal) {
+      Object.assign(CAL, { t: d.cal, c: d.c });
+      return renderCalendar();
+    }
     if (d.close !== undefined) return closeFilm();
     if (d.trailerPlay) return playTrailer(d.trailerPlay);
     if (t.id === 'desc-more') {
@@ -540,10 +603,11 @@ function bind() {
     if (d.open) return openFilm(d.open, { trailer: !!d.trailer });
     if (d.view) return setView(d.view);
     if (d.day) {
+      if (t.closest('#cal-days')) return pickCalendarDay(d.day);
       if (t.closest('#sched-days')) {
         sheetDay = d.day;
         for (const b of $$('#sched-days .day')) b.setAttribute('aria-selected', b.dataset.day === sheetDay);
-        $('#sched-list').innerHTML = scheduleHtml(byId.get(sheet.dataset.id));
+        $('#sched-list').innerHTML = scheduleHtml(sheetFilm);
         return;
       }
       S.day = d.day;
@@ -612,11 +676,13 @@ function bind() {
     closeFilm();
   });
   sheet.addEventListener('click', (e) => e.target === sheet && closeFilm());
-  $('#filters').addEventListener('click', (e) => e.target.id === 'filters' && e.target.close());
+  for (const panel of [$('#filters'), $('#calendar')]) panel.addEventListener('click', (e) => e.target === panel && panel.close());
   addEventListener('popstate', syncFromHash);
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && nowWarsaw().slice(0, 13) !== NOW.slice(0, 13)) refresh(); // po powrocie do karty odśwież „teraz”
+    if (document.hidden) return;
+    if (nowWarsaw().slice(0, 13) !== NOW.slice(0, 13)) show(DATA); // ukryj seanse, które już się zaczęły
+    sync(); // skrót na iPhonie zwykle wraca do otwartej strony, zamiast ładować ją od nowa
   });
 }
 
@@ -628,72 +694,75 @@ function toggleTheme() {
   } catch {}
 }
 
-/* ───────── Start ───────── */
-const NATIVE = !!window.Capacitor?.isNativePlatform?.();
-let SYNC = { state: 'idle' }; // stan odświeżania danych w aplikacji iOS
+/* ───────── Dane: wczytanie i odświeżanie na serwerze ───────── */
+let SYNC = 'idle'; // idle | syncing | ok | error
 
 async function load() {
-  if (NATIVE) {
-    // w aplikacji iOS repertuar leży w pamięci urządzenia (odświeżany przy starcie i co 12 h)
-    const local = (await import('./refresh.js')).cached();
-    if (local) return local;
-  }
-  try {
-    const res = await fetch('data/repertoire.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
-  } catch (err) {
-    if (!NATIVE) throw err;
-    return null; // brak wbudowanych danych — aplikacja pobierze repertuar z sieci
-  }
+  const res = await fetch('data/repertoire.json', { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
 }
-async function refresh() {
-  try {
-    prepare(await load());
-    renderFoot();
-    rerender();
-  } catch {}
-}
-/** Ekran startowy bez danych: strona odsyła do `npm run scrape`, aplikacja proponuje ponowienie. */
-function bootError(err) {
-  $('#view-repertuar').innerHTML = NATIVE
-    ? `<div class="boot"><h2>Brak danych repertuaru</h2><p>Nie udało się pobrać repertuaru.<br>Sprawdź połączenie z internetem i spróbuj ponownie.</p><button class="btn btn--p" id="boot-retry">Spróbuj ponownie</button></div>`
-    : `<div class="boot"><h2>Brak danych repertuaru</h2><p>Nie udało się wczytać pliku <b>data/repertoire.json</b> (${esc(err.message)}).<br>Uruchom zbieranie danych i odśwież stronę:</p><code>npm run scrape</code></div>`;
-  $('#boot-retry')?.addEventListener('click', () => location.reload());
+function show(data) {
+  prepare(data);
+  renderFoot();
+  rerender();
 }
 
-/** Pierwsze uruchomienie aplikacji: pobiera repertuar z sieci i pokazuje postęp. */
-async function fetchFirst() {
-  const { refresh: fetchAll } = await import('./refresh.js');
-  $('#summary').textContent = '';
-  $('#results').innerHTML = '<div class="boot"><h2>Pobieram repertuar…</h2><p id="boot-step">Seanse Heliosa Gdynia i GCF oraz oceny Filmwebu. To może potrwać do minuty.</p></div>';
-  try {
-    const data = await fetchAll((step) => {
-      const el = $('#boot-step');
-      if (el && step) el.textContent = step.trim();
-    });
-    $('#results').innerHTML = '';
-    return data;
-  } catch (err) {
-    bootError(err);
-    return null;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function api(method) {
+  const res = await fetch('api/refresh', { method, cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).state;
+}
+/** Prosi serwer o świeży repertuar i czeka, aż go pobierze. */
+async function serverRefresh() {
+  let state = await api('POST');
+  for (let misses = 0; state === 'running'; ) {
+    await wait(2000);
+    try {
+      state = await api('GET');
+      misses = 0;
+    } catch (err) {
+      if (++misses > 3) throw err; // pojedyncze zerwanie połączenia nie przerywa czekania
+    }
   }
+  if (state !== 'ok') throw new Error('serwer nie pobrał repertuaru');
+}
+/** Świeże dane w tle: poprzedni repertuar cały czas zostaje na ekranie. */
+async function sync() {
+  if (SYNC === 'syncing') return;
+  SYNC = 'syncing';
+  renderFoot();
+  try {
+    await serverRefresh();
+    const data = await load();
+    SYNC = 'ok';
+    if (data.generatedAt !== DATA.generatedAt) return show(data);
+  } catch (err) {
+    console.warn(`Odświeżanie danych: ${err.message}`);
+    SYNC = 'error';
+  }
+  renderFoot();
 }
 
+/* ───────── Start ───────── */
+/** Pierwsze uruchomienie na serwerze: nie ma jeszcze żadnych danych, więc czekamy na pobranie. */
+async function loadFirst() {
+  $('#results').innerHTML = '<div class="boot"><h2>Pobieram repertuar…</h2><p>Seanse Heliosa Gdynia i GCF oraz oceny filmów. To może potrwać kilka minut.</p></div>';
+  await serverRefresh();
+  return load();
+}
 async function boot() {
-  let data = null;
-  let fetched = false;
+  let data = await load().catch(() => null);
+  const first = !data;
   try {
-    data = await load();
-  } catch (err) {
-    bootError(err);
+    data ||= await loadFirst();
+  } catch {
+    $('#results').innerHTML = '<div class="boot"><h2>Brak danych repertuaru</h2><p>Nie udało się pobrać repertuaru. Spróbuj ponownie za chwilę.</p><button class="btn btn--p" id="boot-retry">Spróbuj ponownie</button></div>';
+    $('#boot-retry').addEventListener('click', () => location.reload());
     return;
   }
-  if (!data) {
-    data = await fetchFirst();
-    if (!data) return;
-    fetched = true;
-  }
+  $('#results').innerHTML = '';
   prepare(data);
   bind();
   $('#controls').hidden = false;
@@ -701,27 +770,6 @@ async function boot() {
   renderFoot();
   setView(store.get('view', 'repertuar'));
   syncFromHash();
-  if (NATIVE) startInAppRefresh(fetched);
-}
-
-/** Aplikacja iOS: świeże dane przy każdym uruchomieniu i co 12 h, w tle — stary repertuar zostaje na ekranie. */
-async function startInAppRefresh(skipInitial = false) {
-  try {
-    const { startRefresh } = await import('./refresh.js');
-    startRefresh({
-      skipInitial,
-      onData: (data) => {
-        prepare(data);
-        renderFoot();
-        rerender();
-      },
-      onStatus: (state) => {
-        SYNC = state;
-        renderFoot();
-      },
-    });
-  } catch (err) {
-    console.warn(`Odświeżanie w aplikacji: ${err.message}`);
-  }
+  if (!first) sync();
 }
 boot();

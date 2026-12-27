@@ -5,21 +5,13 @@ const UA =
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Limit czasu żądania; starsze WKWebView nie mają AbortSignal.timeout. */
-function timeoutSignal(ms) {
-  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
-  const ctrl = new AbortController();
-  setTimeout(() => ctrl.abort(), ms);
-  return ctrl.signal;
-}
-
 export async function request(url, { as = 'text', headers = {}, retries = 3, timeout = 30000, allow404 = false } = {}) {
   let lastError;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
         headers: { 'User-Agent': UA, 'Accept-Language': 'pl-PL,pl;q=0.9', ...headers },
-        signal: timeoutSignal(timeout),
+        signal: AbortSignal.timeout(timeout),
         redirect: 'follow',
       });
       if (res.status === 404 && allow404) return null;

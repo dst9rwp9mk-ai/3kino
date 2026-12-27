@@ -1,7 +1,7 @@
-// Scalanie źródeł w gotowy repertuar. Czysty moduł (bez Node), wspólny dla scrapera CLI
-// (`scripts/scrape.mjs`) i odświeżania danych w aplikacji iOS (`public/assets/refresh.js`).
+// Scalanie źródeł w gotowy repertuar (używane przez `scripts/scrape.mjs`).
 import { norm, slugify, surnames, uniq, nowWarsaw } from './util.js';
 import { enrichWithFilmweb } from './filmweb.js';
+import { enrichWithMetacritic } from './metacritic.js';
 
 const GENRE_ALIASES = { 'sci-fi': 'science fiction', 'animacja': 'animowany', 'familiny': 'familijny', 'dokument': 'dokumentalny', 'film-noir': 'noir', 'muzyczny': 'musical', 'kryminalny': 'kryminał', 'komedia rom.': 'komedia romantyczna', 'biografia': 'biograficzny' };
 const normGenres = (list) => uniq((list || []).map((g) => g.trim().toLowerCase()).map((g) => GENRE_ALIASES[g] || g)).filter((g) => g && g !== 'różne');
@@ -185,10 +185,10 @@ function finalizeFilm(f, today, history) {
 
 /**
  * Składa repertuar z pobranych źródeł: scalanie filmów, identyfikatory, zapowiedzi,
- * oceny Filmwebu, „grane od / do kiedy”.
- * Zwraca gotowy obiekt strony wraz z odświeżonymi pamięciami (Filmweb, historia).
+ * oceny Filmwebu i Metacritic, „grane od / do kiedy”.
+ * Zwraca gotowy obiekt strony wraz z odświeżonymi pamięciami (Filmweb, Metacritic, historia).
  */
-export async function buildRepertoire({ helios: h, gcf: g, filmwebCache = {}, history = {}, today, log = () => {} }) {
+export async function buildRepertoire({ helios: h, gcf: g, filmwebCache = {}, metacriticCache = {}, history = {}, today, log = () => {} }) {
   const { films, upcoming } = unify(h, g);
 
   // identyfikatory
@@ -220,12 +220,15 @@ export async function buildRepertoire({ helios: h, gcf: g, filmwebCache = {}, hi
 
   // Filmweb
   const standalone = freshUpcoming.filter((u) => !u.filmId);
+  const rated = [...films.filter((f) => !f.isEvent), ...standalone];
   let fwStats = { matched: 0, total: 0 };
   try {
-    fwStats = await enrichWithFilmweb([...films.filter((f) => !f.isEvent), ...standalone], filmwebCache, today, log);
+    fwStats = await enrichWithFilmweb(rated, filmwebCache, today, log);
   } catch (err) {
     console.warn(`  ! Filmweb niedostępny: ${err.message}`);
   }
+  // po Filmwebie, bo stamtąd pochodzi tytuł międzynarodowy
+  const mcStats = await enrichWithMetacritic(rated, metacriticCache, today, log);
 
   for (const f of films) finalizeFilm(f, today, history);
   for (const u of standalone) finalizeFilm(u, today, history);
@@ -256,11 +259,12 @@ export async function buildRepertoire({ helios: h, gcf: g, filmwebCache = {}, hi
       screenings,
       upcoming: upcomingOut.length,
       filmweb: fwStats,
+      metacritic: mcStats,
       perCinema: Object.fromEntries([...h.cinemas, ...g.cinemas].map((c) => [c.id, films.reduce((n, f) => n + f.screenings.filter((s) => s.c === c.id).length, 0)])),
     },
     cinemas: [...h.cinemas, ...g.cinemas],
     films: films.sort((a, b) => b.screenings.length - a.screenings.length),
     upcoming: upcomingOut,
   };
-  return { out, filmwebCache, history };
+  return { out, filmwebCache, metacriticCache, history };
 }
