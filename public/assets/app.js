@@ -536,12 +536,38 @@ function playTrailer(code) {
 }
 
 /* ───────── Dodawanie seansu do kalendarza ───────── */
-const DEFAULT_MINUTES = 120; // ta sama wartość co w scripts/lib/calendar.js
+const DEFAULT_MINUTES = 120;
 const CAL = { day: null, t: null, c: null };
 const endTime = (t) => {
   const m = mins(t) + (sheetFilm.duration || DEFAULT_MINUTES);
   return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
+function buildIcsUrl(f, cId, t) {
+  const cinema = CIN[cId] || {};
+  const show = f.sc?.find((s) => s.t === t && s.c === cId);
+  const startDt = new Date(`${t}:00`);
+  const endDt = new Date(startDt.getTime() + (f.duration || DEFAULT_MINUTES) * 60000);
+  const fmt = (dt) => dt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const icsEsc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  const loc = [cinema.name, cinema.address || cinema.place, cinema.city].filter(Boolean).join(', ');
+  const desc = [show?.url ? `Bilety: ${show.url}` : '', f.plot || ''].filter(Boolean).join('\n\n');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Trojkino//PL',
+    'BEGIN:VEVENT',
+    `UID:${f.id}-${cId}-${t.replace(/[-:]/g, '')}@trojkino`,
+    `DTSTAMP:${fmt(new Date())}`,
+    `DTSTART:${fmt(startDt)}`,
+    `DTEND:${fmt(endDt)}`,
+    `SUMMARY:${icsEsc(`${f.title} (${shortCinema(cId)})`)}`,
+    loc ? `LOCATION:${icsEsc(loc)}` : '',
+    desc ? `DESCRIPTION:${icsEsc(desc)}` : '',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].filter(Boolean);
+  return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\r\n'))}`;
+}
 function renderCalendar() {
   const f = sheetFilm;
   $('#cal-film').textContent = `${f.title}. Wybierz dzień i godzinę seansu.${f.duration ? '' : ' Kino nie podaje czasu trwania, więc koniec jest szacowany.'}`;
@@ -557,7 +583,7 @@ function renderCalendarPick() {
   const f = sheetFilm;
   for (const b of $$('[data-cal]')) b.setAttribute('aria-pressed', b.dataset.cal === CAL.t && b.dataset.c === CAL.c);
   $('#cal-foot').innerHTML = CAL.t
-    ? `<a class="btn btn--p btn--wide" href="api/calendar.ics?${esc(new URLSearchParams({ film: f.id, c: CAL.c, t: CAL.t }))}"><span>Dodaj do kalendarza<small>${esc(`${shortCinema(CAL.c)}, ${dayShort(CAL.day)}, ${CAL.t.slice(11)}–${endTime(CAL.t)}`)}</small></span></a>`
+    ? `<a class="btn btn--p btn--wide" download="${esc(f.id)}.ics" href="${buildIcsUrl(f, CAL.c, CAL.t)}"><span>Dodaj do kalendarza<small>${esc(`${shortCinema(CAL.c)}, ${dayShort(CAL.day)}, ${CAL.t.slice(11)}–${endTime(CAL.t)}`)}</small></span></a>`
     : '<button class="btn btn--wide" disabled>Wybierz godzinę seansu</button>';
 }
 function pickCalendarDay(day) {
@@ -732,11 +758,11 @@ function bind() {
   });
 }
 
-/* ───────── Dane: wczytanie i odświeżanie na serwerze ───────── */
+/* ───────── Dane: wczytanie z GitHub Pages ───────── */
 let SYNC = 'idle'; // idle | syncing | ok | error
 
 async function load() {
-  const res = await fetch('data/repertoire.json', { cache: 'no-cache' });
+  const res = await fetch(`data/repertoire.json?t=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
@@ -745,34 +771,11 @@ function show(data) {
   renderFoot();
   rerender();
 }
-
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function api(method) {
-  const res = await fetch('api/refresh', { method, cache: 'no-store' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()).state;
-}
-/** Prosi serwer o świeży repertuar i czeka, aż go pobierze. */
-async function serverRefresh() {
-  let state = await api('POST');
-  for (let misses = 0; state === 'running'; ) {
-    await wait(2000);
-    try {
-      state = await api('GET');
-      misses = 0;
-    } catch (err) {
-      if (++misses > 3) throw err; // pojedyncze zerwanie połączenia nie przerywa czekania
-    }
-  }
-  if (state !== 'ok') throw new Error('serwer nie pobrał repertuaru');
-}
-/** Świeże dane w tle: poprzedni repertuar cały czas zostaje na ekranie. */
 async function sync() {
   if (SYNC === 'syncing') return;
   SYNC = 'syncing';
   renderFoot();
   try {
-    await serverRefresh();
     const data = await load();
     SYNC = 'ok';
     if (data.generatedAt !== DATA.generatedAt) return show(data);
@@ -784,17 +787,10 @@ async function sync() {
 }
 
 /* ───────── Start ───────── */
-/** Pierwsze uruchomienie na serwerze: nie ma jeszcze żadnych danych, więc czekamy na pobranie. */
-async function loadFirst() {
-  $('#results').innerHTML = '<div class="boot"><h2>Pobieram repertuar…</h2><p>Seanse Heliosa Gdynia i GCF oraz oceny filmów. To może potrwać kilka minut.</p></div>';
-  await serverRefresh();
-  return load();
-}
 async function boot() {
-  let data = await load().catch(() => null);
-  const first = !data;
+  let data;
   try {
-    data ||= await loadFirst();
+    data = await load();
   } catch {
     $('#results').innerHTML = '<div class="boot"><h2>Brak danych repertuaru</h2><p>Nie udało się pobrać repertuaru. Spróbuj ponownie za chwilę.</p><button class="btn btn--p" id="boot-retry">Spróbuj ponownie</button></div>';
     $('#boot-retry').addEventListener('click', () => location.reload());
@@ -808,6 +804,5 @@ async function boot() {
   renderFoot();
   setView(store.get('view', 'repertuar'));
   syncFromHash();
-  if (!first) sync();
 }
 boot();
