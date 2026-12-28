@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { scrapeHelios } from './lib/helios.js';
 import { scrapeGcf } from './lib/gcf.js';
 import { buildRepertoire } from './lib/build.js';
+import { GCF, HELIOS, readPrevious, settleSource } from './lib/previous.js';
 import { nowWarsaw } from './lib/util.js';
 import { localizeImages } from './lib/images.mjs';
 
@@ -38,14 +39,21 @@ async function main() {
   const today = now.slice(0, 10);
   log(`▶ Trójkino – zbieranie repertuaru (${now.replace('T', ' ')})`);
 
-  const [helios, gcf] = await Promise.all([scrapeHelios(log), scrapeGcf(log)]);
-  if (!helios.films.length || !gcf.films.length) {
-    throw new Error(`Źródło zwróciło pusty repertuar (Helios: ${helios.films.length}, GCF: ${gcf.films.length}) – zostawiam poprzednie dane.`);
+  // awaria jednego źródła nie przerywa pracy – zostaje jego poprzedni repertuar
+  const [previous, ...results] = await Promise.allSettled([readPrevious(OUT), scrapeHelios(log), scrapeGcf(log)]);
+  const [helios, gcf] = [HELIOS, GCF].map((source, i) => settleSource(source, results[i], previous.value, now));
+  const sources = [helios.info, gcf.info];
+  for (const [i, s] of sources.entries()) {
+    if (!s.reason) continue;
+    console.warn(`  ! ${s.name}: ${results[i].reason?.message || 'pusty repertuar'} – ${s.status === 'kept' ? `zostaje poprzedni z ${s.at.replace('T', ' ')}` : 'nie ma poprzedniego'}`);
+    // bez poprzednich danych publikacja skasowałaby seanse tego kina ze strony
+    if (previous.reason) throw new Error(`Nie udało się odczytać poprzedniego repertuaru: ${previous.reason.message}`);
   }
+  if (!previous.value && sources.every((s) => s.status === 'empty')) throw new Error('Żadne kino nie podało repertuaru i nie ma poprzednich danych.');
 
   const { out, filmwebCache, metacriticCache, history } = await buildRepertoire({
-    helios,
-    gcf,
+    helios: helios.data,
+    gcf: gcf.data,
     filmwebCache: await readJson(FW_CACHE, {}),
     metacriticCache: await readJson(MC_CACHE, {}),
     history: await readJson(HISTORY, {}),
@@ -58,7 +66,7 @@ async function main() {
 
   await localizeImages([...out.films, ...out.upcoming], PUBLIC, log);
 
-  await writeJson(OUT, out);
+  await writeJson(OUT, { ...out, sources });
   log(`✔ Zapisano ${out.stats.films} tytułów, ${out.stats.screenings} seansów, ${out.stats.upcoming} zapowiedzi → ${path.relative(ROOT, OUT)} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
 }
 

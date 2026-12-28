@@ -68,7 +68,10 @@ export async function localizeImages(items, publicDir, log = console.log) {
     jobs,
     async ({ it, kind, width }) => {
       const url = it[kind];
-      if (!/^https?:/.test(url)) return;
+      if (!/^https?:/.test(url)) {
+        keep[kind].add(path.basename(url)); // plik z poprzedniego repertuaru
+        return;
+      }
       try {
         const file = await fetchOne(url, dirs[kind], it.id, width);
         keep[kind].add(file);

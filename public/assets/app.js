@@ -399,12 +399,21 @@ function dataStatus() {
   const stale = ageH > 36 ? ` · <span class="stale">dane mogą być nieaktualne (ostatnie odświeżenie ${Math.round(ageH / 24)} dni temu)</span>` : '';
   return `Dane z <b>${esc(dayShort(g.slice(0, 10)))}, ${g.slice(11)}</b>${failed}${stale}`;
 }
+// kina, dla których ostatnie pobranie nie przyniosło nowych seansów
+function sourceStatus({ name, status, reason, at }) {
+  if (status === 'same') return `<span>${esc(name)}: repertuar bez zmian</span>`;
+  if (status === 'new') return '';
+  const why = reason === 'error' ? 'nie udało się pobrać repertuaru' : 'kino nie podało nowego repertuaru';
+  if (status === 'empty') return `<span class="stale">${esc(name)}: ${why}, a poprzedniego już nie ma</span>`;
+  return `<span class="stale">${esc(name)}: ${why}, zostaje poprzedni (${esc(dayShort(at.slice(0, 10)))}, ${at.slice(11)})</span>`;
+}
 const syncHtml = () => `<h2>Dane z kin</h2><button class="btn btn--wide" id="sync" ${SYNC === 'syncing' ? 'disabled' : ''}>${SYNC === 'syncing' ? 'Pobieram dane z kin…' : 'Odśwież dane z kin'}</button><p class="note" role="status">${dataStatus()}</p>`;
 function renderFoot() {
   const st = DATA.stats;
   if ($('#sync-box')) $('#sync-box').innerHTML = syncHtml();
   $('#foot').innerHTML = `<div class="foot__in">
     <span>${dataStatus()}</span>
+    ${(DATA.sources || []).map(sourceStatus).join('')}
     <span><b>${st.films}</b> tytułów · <b>${nf.format(st.screenings)}</b> seansów · oceny Filmweb dla <b>${st.filmweb.matched}</b>, Metacritic dla <b>${st.metacritic?.matched || 0}</b> pozycji</span>
     <span>Źródła: <a href="https://helios.pl" target="_blank" rel="noopener">helios.pl</a>, <a href="https://gcf.org.pl/kino-studyjne/" target="_blank" rel="noopener">gcf.org.pl</a>, <a href="https://www.filmweb.pl" target="_blank" rel="noopener">filmweb.pl</a>, <a href="https://www.metacritic.com" target="_blank" rel="noopener">metacritic.com</a>. Godziny mogą się zmienić — przed wyjściem sprawdź stronę kina.</span></div>`;
 }

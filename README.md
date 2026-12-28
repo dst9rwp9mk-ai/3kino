@@ -71,8 +71,10 @@ Harmonogram korzysta z `launchd`, czyli działa na **macOS**. Na Linuksie wystar
 uruchamiający `npm run scrape`. Pomniejszanie plakatów używa `sips` (macOS); na innych systemach
 obrazy zostają w oryginalnym rozmiarze.
 
-Jeśli któreś kino zwróci pusty repertuar, skrypt kończy się błędem i **nie nadpisuje** poprzednich danych,
-a strona pokazuje w stopce, że dane są nieaktualne.
+Jeśli pobranie danych kina się nie uda albo kino zwróci pusty repertuar, skrypt **zostawia jego poprzednie seanse**
+i wykonuje dalsze etapy, a stopka strony podaje, z kiedy jest ten repertuar. Na GitHub Actions, gdzie nie ma
+lokalnych danych, poprzedni repertuar i plakaty pochodzą z opublikowanej strony (`https://<właściciel>.github.io/<repo>/`,
+inny adres: zmienna `SITE_URL`). Skrypt kończy się błędem tylko wtedy, gdy poprzednich danych nie da się odczytać lub nie ma ich wcale.
 
 ## Skąd są dane
 
