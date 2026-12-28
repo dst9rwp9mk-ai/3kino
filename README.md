@@ -19,13 +19,16 @@ Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Helios
   Wyszukiwarka po tytule, reżyserze i obsadzie, sortowanie oraz układ listy albo plakatów.
 - **Filtry** — panel z dolnego menu: pora dnia, wersja językowa, format (2D/3D/IMAX/Dream/Atmos),
   minimalna ocena, rodzaj, ulubione, gatunek.
-- **Premiery** — zapowiedzi z datami i liczbą osób, które chcą zobaczyć film.
+- **Premiery** — lista albo kalendarz miesięczny z plakatami, z liczbą osób, które chcą zobaczyć film.
 - **Karta filmu** — oceny do wyboru: Filmweb albo Metacritic, opis, zwiastun, data premiery,
   od kiedy film jest grany i do kiedy sięga ogłoszony plan seansów.
 - **Dodaj do kalendarza** — wybór dnia, godziny i kina, a potem plik `.ics` z tytułem, adresem kina
   i czasem trwania seansu, który otwiera Kalendarz na iPhonie.
-- **Ustawienia** — tryb jasny albo ciemny, widoczność ocen Filmwebu i Metacritic oraz kolorowych etykiet
-  filmów (Nowość, Kino Kobiet, Helios dla Dzieci i inne), każdego rodzaju osobno.
+- **Bilety** — seanse dodane do kalendarza, zapamiętane na urządzeniu. Można je usunąć albo ukryć jako
+  obejrzane; w repertuarze są wyróżnione kolorem.
+- **Ustawienia** — odświeżanie danych, tryb jasny albo ciemny, kolor przycisków z koła kolorów, szklane menu,
+  duże kafelki polecanych filmów, oceny Filmwebu i Metacritic oraz etykiety. Wyłączony rodzaj etykiety
+  (np. Kino Kobiet) ukrywa swoje seanse w repertuarze, a nad listą widać, ile ich ukryto.
 - Wygląd dopasowany do iPhone'a, ulubione i ustawienia zapamiętywane na urządzeniu.
 
 ## Uruchomienie
@@ -51,7 +54,7 @@ Skrót na iPhonie: otwórz adres strony w Safari, stuknij Udostępnij, potem „
 
 ## Odświeżanie danych
 
-Strona prosi serwer o świeży repertuar przy każdym otwarciu i po powrocie do niej; na samym dole jest też
+Strona prosi serwer o świeży repertuar przy każdym otwarciu i po powrocie do niej; w Ustawieniach jest też
 przycisk „Odśwież dane z kin”. Poprzedni repertuar zostaje na ekranie, aż nowy będzie gotowy (zwykle około pół minuty).
 Serwer pobiera dane najwyżej raz na 5 minut, a oceny Filmwebu i Metacritic raz dziennie.
 
@@ -68,8 +71,10 @@ Harmonogram korzysta z `launchd`, czyli działa na **macOS**. Na Linuksie wystar
 uruchamiający `npm run scrape`. Pomniejszanie plakatów używa `sips` (macOS); na innych systemach
 obrazy zostają w oryginalnym rozmiarze.
 
-Jeśli któreś kino zwróci pusty repertuar, skrypt kończy się błędem i **nie nadpisuje** poprzednich danych,
-a strona pokazuje w stopce, że dane są nieaktualne.
+Jeśli pobranie danych kina się nie uda albo kino zwróci pusty repertuar, skrypt **zostawia jego poprzednie seanse**
+i wykonuje dalsze etapy, a stopka strony podaje, z kiedy jest ten repertuar. Na GitHub Actions, gdzie nie ma
+lokalnych danych, poprzedni repertuar i plakaty pochodzą z opublikowanej strony (`https://<właściciel>.github.io/<repo>/`,
+inny adres: zmienna `SITE_URL`). Skrypt kończy się błędem tylko wtedy, gdy poprzednich danych nie da się odczytać lub nie ma ich wcale.
 
 ## Skąd są dane
 
@@ -94,7 +99,7 @@ Dwie rzeczy, o których warto wiedzieć:
 ## Struktura
 
 ```
-public/            strona (index.html, assets/app.js, assets/styles.css)
+public/            strona (index.html, assets/*.js, assets/styles.css)
 public/data/       wygenerowane dane i obrazy (poza repozytorium)
 scripts/scrape.mjs zbieranie i zapisywanie danych (CLI)
 scripts/lib/       źródła danych, scalanie, plakaty, odświeżanie i pliki kalendarza
