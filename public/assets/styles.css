@@ -75,6 +75,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .cinema:focus-visible { outline-offset: -4px; }
 .cinema[aria-pressed='true']:focus-visible { outline-color: var(--on); }
 .cinema span { display: flex; align-items: center; gap: 12px; padding: 0 16px; font-weight: 600; font-size: 18px; }
+.cinema span:has(.cinema-logo) { gap: 8px; }
+.cinema-logo { flex: none; width: 28px; height: 28px; padding: 2px; border-radius: 7px; background: #fff; color-scheme: light; object-fit: contain; }
+[data-cinema|='helios'] .cinema-logo { background-color: #0f1b2f; }
 .cinema b { height: 40px; margin-left: -1px; border-left: 2px dashed var(--line); display: grid; align-content: center; text-align: center; font-size: 22px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .cinema small { margin-top: 3px; }
 .cinema[aria-pressed='true'] b { border-color: color-mix(in srgb, var(--on) 56%, transparent); }
@@ -91,6 +94,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .is-stuck .minis { display: flex; }
 .mini { flex: none; width: 50px; height: 46px; border-radius: 12px; background: var(--card); display: grid; align-content: center; justify-items: center; gap: 1px; font-size: 11px; font-weight: 600; line-height: 1.1; }
 .mini svg { width: 20px; height: 20px; }
+.mini .cinema-logo { width: 22px; height: 22px; padding: 1px; border-radius: 5px; }
 
 /* jeden rząd, przewijany palcem aż do krawędzi ekranu */
 .days { position: relative; display: flex; gap: 8px; margin: 20px calc(var(--pad) * -1) 0; padding: 0 var(--pad); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
@@ -206,6 +210,24 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .foot b { font-weight: 600; }
 .foot a { text-decoration: underline; text-underline-offset: 3px; }
 .stale { color: var(--stale); font-weight: 600; }
+.sync-message:not(:empty) {
+  position: fixed;
+  inset: auto var(--pad) calc(var(--tabs-h) + var(--safe-b) + 24px);
+  z-index: 31;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--pad));
+  margin: 0 auto;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.22);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
 
 /* ───────── Panele: karta filmu i filtry ───────── */
 .sheet { width: 100%; max-width: 680px; height: calc(100dvh - var(--safe-t) - 10px); max-height: none; margin: auto auto 0; padding: 0; border: 0; border-radius: 20px 20px 0 0; background: var(--bg); color: var(--text); overflow: hidden; }
