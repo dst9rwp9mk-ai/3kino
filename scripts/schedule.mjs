@@ -11,7 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LABEL = 'pl.trojkino.scrape';
 const PLIST = path.join(os.homedir(), 'Library/LaunchAgents', `${LABEL}.plist`);
 const LOG = path.join(ROOT, 'data/logs/scrape.log');
-const [cmd = 'status', time = '6:30'] = process.argv.slice(2);
+const [cmd = 'status', time = '15:05'] = process.argv.slice(2);
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const launchctl = (...args) => {
   try {
