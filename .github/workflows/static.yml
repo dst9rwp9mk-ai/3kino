@@ -4,8 +4,9 @@ on:
   push:
     branches: ["main"]
   schedule:
-    # Uruchamia się automatycznie codziennie o 7:00 czasu polskiego (6:00 UTC)
-    - cron: '0 6 * * *'
+    # 15:10 w Polsce: 14:10 UTC zimą, 13:10 UTC latem.
+    - cron: '10 14 * * *'
+    - cron: '10 13 * * *'
   workflow_dispatch:
 
 permissions:
@@ -32,20 +33,45 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Wybierz uruchomienie dla czasu polskiego
+        id: schedule
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ "$EVENT_NAME" != "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          case "$(TZ=Europe/Warsaw date +%z):$SCHEDULE" in
+            +0100:'10 14 * * *'|+0200:'10 13 * * *')
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
       - name: Zainstaluj zależności (jeśli są)
+        if: steps.schedule.outputs.run == 'true'
         run: npm install --no-audit --no-fund || true
 
       - name: Pobierz aktualny repertuar kin
+        if: steps.schedule.outputs.run == 'true'
         run: npm run scrape
 
       - name: Konfiguracja GitHub Pages
+        if: steps.schedule.outputs.run == 'true'
         uses: actions/configure-pages@v5
 
       - name: Spakuj folder public z danymi
+        if: steps.schedule.outputs.run == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: './public'
 
       - name: Opublikuj na GitHub Pages
+        if: steps.schedule.outputs.run == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
