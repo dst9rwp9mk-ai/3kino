@@ -15,20 +15,25 @@ Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Helios
 ## Co potrafi
 
 - **Repertuar** — na górze kafelki wyboru kina (wszystkie, Helios Gdynia, GCF), pod nimi dni w jednym
-  przewijanym rzędzie i filmy z godzinami; stuknięcie godziny otwiera zakup biletu.
+  przewijanym rzędzie i filmy z godzinami; seanse zapisane w Biletach są wyróżnione kolorem. Logotypy kin
+  można włączyć w Ustawieniach.
   Wyszukiwarka po tytule, reżyserze i obsadzie, sortowanie oraz układ listy albo plakatów.
 - **Filtry** — panel z dolnego menu: pora dnia, wersja językowa, format (2D/3D/IMAX/Dream/Atmos),
   minimalna ocena, rodzaj, ulubione, gatunek.
 - **Premiery** — lista albo kalendarz miesięczny z plakatami, z liczbą osób, które chcą zobaczyć film.
-- **Karta filmu** — oceny do wyboru: Filmweb albo Metacritic, opis, zwiastun, data premiery,
-  od kiedy film jest grany i do kiedy sięga ogłoszony plan seansów.
-- **Dodaj do kalendarza** — wybór dnia, godziny i kina, a potem plik `.ics` z tytułem, adresem kina
-  i czasem trwania seansu, który otwiera Kalendarz na iPhonie.
-- **Bilety** — seanse dodane do kalendarza, zapamiętane na urządzeniu. Można je usunąć albo ukryć jako
-  obejrzane; w repertuarze są wyróżnione kolorem.
-- **Ustawienia** — odświeżanie danych, tryb jasny albo ciemny, kolor przycisków z koła kolorów, szklane menu,
-  duże kafelki polecanych filmów, oceny Filmwebu i Metacritic oraz etykiety. Wyłączony rodzaj etykiety
-  (np. Kino Kobiet) ukrywa swoje seanse w repertuarze, a nad listą widać, ile ich ukryto.
+- **Karta filmu** — oceny Filmweb i Metacritic z odnośnikami i logotypami, opis, zwiastun, data premiery,
+  okres wyświetlania oraz seanse kina.
+- **Dodaj do kalendarza** — wybór dnia, godziny i kina, zapis seansu w Biletach oraz plik `.ics` z tytułem,
+  adresem kina i czasem trwania, który można otworzyć w Kalendarzu na iPhonie.
+- **Dodaj do Biletów** — zapisuje wybrany seans w aplikacji bez tworzenia wydarzenia w kalendarzu.
+- **Bilety** — widok listy, kalendarza lub miesięcy; można oznaczać seanse jako obejrzane. Kalendarz pokazuje
+  okładki i bilet wybranego dnia nad siatką miesiąca. Okładki zapisanych filmów są zachowywane na urządzeniu,
+  także gdy film zniknie z repertuaru. Opcjonalne statystyki pokazują liczbę obejrzanych seansów oraz
+  najczęstszy dzień tygodnia, godzinę i kino.
+- **Ustawienia** — odświeżanie repertuaru oraz data, liczby tytułów i seansów i źródła danych; tryb jasny
+  albo ciemny, kolor przycisków, szklane menu, duże kafelki polecanych filmów, oceny i logotypy. Kategorie
+  ustawień można zwijać, a ich stan jest zapamiętywany. Wyłączony rodzaj etykiety (np. Kino Kobiet) ukrywa
+  swoje seanse w repertuarze.
 - Wygląd dopasowany do iPhone'a, ulubione i ustawienia zapamiętywane na urządzeniu.
 
 ## Uruchomienie
@@ -36,9 +41,8 @@ Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Helios
 Wymagany tylko **Node 20+**. Strona nie ma zależności ani kroku budowania.
 
 ```bash
-git clone https://github.com/DawidMazur/trojkino.git
-cd trojkino
-npm start        # http://localhost:4173 (inny port: PORT=8080 npm start)
+npm start        # uruchom w katalogu projektu; http://localhost:4173
+# inny port: PORT=8080 npm start
 ```
 
 Repozytorium zawiera sam kod. Przy pierwszym otwarciu strony serwer sam pobiera repertuar
@@ -72,7 +76,7 @@ uruchamiający `npm run scrape`. Pomniejszanie plakatów używa `sips` (macOS); 
 obrazy zostają w oryginalnym rozmiarze.
 
 Jeśli pobranie danych kina się nie uda albo kino zwróci pusty repertuar, skrypt **zostawia jego poprzednie seanse**
-i wykonuje dalsze etapy, a stopka strony podaje, z kiedy jest ten repertuar. Na GitHub Actions, gdzie nie ma
+i wykonuje dalsze etapy. W Ustawieniach widać datę danych i status pobierania. Na GitHub Actions, gdzie nie ma
 lokalnych danych, poprzedni repertuar i plakaty pochodzą z opublikowanej strony (`https://<właściciel>.github.io/<repo>/`,
 inny adres: zmienna `SITE_URL`). Skrypt kończy się błędem tylko wtedy, gdy poprzednich danych nie da się odczytać lub nie ma ich wcale.
 
