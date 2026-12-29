@@ -1,14 +1,78 @@
-// Bilety: seanse dodane do kalendarza, zapamiętane na urządzeniu razem z danymi potrzebnymi po zniknięciu filmu z repertuaru.
-import { NOW, dayLong, esc, img, store } from './util.js';
+// Bilety: wybrane seanse zapamiętane na urządzeniu razem z danymi potrzebnymi po zniknięciu filmu z repertuaru.
+import { NOW, TODAY, MON_GEN, WD_LONG, addDays, dayLong, esc, parts, plural, store, utc } from './util.js';
 
 let tickets = store.get('tickets', []);
+if (!Array.isArray(tickets)) tickets = [];
 const save = () => store.set('tickets', tickets);
+
+const VIEWS = ['list', 'calendar', 'months'];
+let ticketView = store.get('ticketView', 'list');
+let calendarMonth = store.get('ticketCalendarMonth', '');
+let calendarDay = store.get('ticketCalendarDay', '');
+let statsVisible = store.get('ticketStatsVisible', true);
+if (!VIEWS.includes(ticketView)) ticketView = 'list';
+if (typeof calendarMonth !== 'string') calendarMonth = '';
+if (typeof calendarDay !== 'string') calendarDay = '';
+statsVisible = statsVisible !== false;
+
+const POSTER_DB = 'trojkino-ticket-history';
+const POSTER_STORE = 'posters';
+function openPosterDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(POSTER_DB, 2);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(POSTER_STORE)) request.result.createObjectStore(POSTER_STORE, { keyPath: 'filmId' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Nie udało się otworzyć historii okładek.'));
+  });
+}
+function readPosterRecord(db, filmId) {
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(POSTER_STORE, 'readonly').objectStore(POSTER_STORE).get(filmId);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error || new Error('Nie udało się odczytać historii okładek.'));
+  });
+}
+export async function getTicketPoster(filmId) {
+  const db = await openPosterDb();
+  try {
+    return (await readPosterRecord(db, filmId))?.blob || null;
+  } finally {
+    db.close();
+  }
+}
+async function archivePoster(filmId, source) {
+  if (!filmId || !source) return;
+  let db;
+  try {
+    if (await getTicketPoster(filmId)) return;
+    const response = await fetch(source);
+    if (!response.ok) throw new Error(`HTTP ${response.status} przy pobieraniu okładki.`);
+    const blob = await response.blob();
+    if (!blob.type.startsWith('image/') || !blob.size) throw new Error('Pobrany plik nie jest poprawną okładką.');
+    db = await openPosterDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(POSTER_STORE, 'readwrite');
+      tx.objectStore(POSTER_STORE).put({ filmId, source, blob });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Nie udało się zapisać okładki.'));
+      tx.onabort = () => reject(tx.error || new Error('Zapis okładki został przerwany.'));
+    });
+  } catch (error) {
+    console.warn(`Nie udało się zachować okładki filmu ${filmId} w historii biletów.`, error);
+  } finally {
+    db?.close();
+  }
+}
+for (const ticket of tickets) if (ticket?.filmId && ticket.poster) void archivePoster(ticket.filmId, ticket.poster);
 
 export const ticketKey = (filmId, cinemaId, t) => `${filmId}|${cinemaId}|${t}`;
 export const hasTicket = (key) => tickets.some((x) => x.key === key && !x.watched);
 export function addTicket(ticket) {
   tickets = [...tickets.filter((x) => x.key !== ticket.key), { ...ticket, watched: false }].sort((a, b) => (a.t < b.t ? -1 : 1));
   save();
+  if (ticket.poster) void archivePoster(ticket.filmId, ticket.poster);
 }
 export function removeTicket(key) {
   tickets = tickets.filter((x) => x.key !== key);
@@ -18,6 +82,25 @@ export function setWatched(key, watched) {
   tickets = tickets.map((x) => (x.key === key ? { ...x, watched } : x));
   save();
 }
+export function setTicketView(view) {
+  if (!VIEWS.includes(view)) return;
+  ticketView = view;
+  store.set('ticketView', view);
+}
+export function setTicketMonth(month) {
+  if (!/^\d{4}-\d{2}$/.test(month)) return;
+  calendarMonth = month;
+  store.set('ticketCalendarMonth', month);
+}
+export function setTicketDay(day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+  calendarDay = day;
+  store.set('ticketCalendarDay', day);
+}
+export function toggleTicketStats() {
+  statsVisible = !statsVisible;
+  store.set('ticketStatsVisible', statsVisible);
+}
 
 const ended = (x) => new Date(Date.parse(`${x.t}:00Z`) + x.minutes * 6e4).toISOString().slice(0, 16) < NOW;
 function ticketCard(x, isListed) {
@@ -25,7 +108,7 @@ function ticketCard(x, isListed) {
   const key = esc(x.key);
   return `<article class="ticket">
     <div class="ticket__top film" ${open}>
-      <div class="poster">${img(x.poster)}</div>
+      <div class="poster">${ticketPoster(x.poster, x.filmId)}</div>
       <div class="film__body">
         <h3>${open ? `<button ${open}>${esc(x.title)}</button>` : esc(x.title)}</h3>
         <p class="when"><b>${x.t.slice(11)}</b>${esc(dayLong(x.t.slice(0, 10)))}</p>
@@ -40,12 +123,135 @@ function ticketCard(x, isListed) {
   </article>`;
 }
 
+const cards = (list, isListed) => `<div class="results">${list.map((x) => ticketCard(x, isListed)).join('')}</div>`;
+const monthName = (month) => utc(`${month}-01`).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthNumber = (month) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
+const validDate = (x) => typeof x.t === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x.t);
+const ticketPoster = (src, filmId) => src ? `<img src="${esc(src)}" data-poster-history="${esc(filmId)}" alt="" loading="lazy" decoding="async">` : '';
+
+const sortedTickets = (list) => [...list].sort((a, b) => a.t.localeCompare(b.t));
+
+function topCount(map, format = (key) => key) {
+  return [...map.entries()].sort((a, b) => b[1] - a[1] || format(a[0]).localeCompare(format(b[0]), 'pl'))[0];
+}
+
+function statsSummary(list) {
+  const weekdays = new Map();
+  const times = new Map();
+  const cinemas = new Map();
+  for (const x of list) {
+    const date = x.t.slice(0, 10);
+    const weekday = parts(date).wd;
+    const time = x.t.slice(11, 16);
+    weekdays.set(weekday, (weekdays.get(weekday) || 0) + 1);
+    times.set(time, (times.get(time) || 0) + 1);
+    cinemas.set(x.cinema || 'Nieznane kino', (cinemas.get(x.cinema || 'Nieznane kino') || 0) + 1);
+  }
+  const [favoriteDay, favoriteDayCount] = topCount(weekdays, (day) => WD_LONG[day]);
+  const [favoriteTime, favoriteTimeCount] = topCount(times);
+  const [favoriteCinema, favoriteCinemaCount] = topCount(cinemas);
+  const total = list.length;
+  return `<div class="ticket-stats__summary">
+    <div class="ticket-stats__metrics">
+      <div class="ticket-stats__metric"><small>Obejrzane seanse</small><strong>${total}</strong></div>
+      <div class="ticket-stats__metric"><small>Ulubiony dzień tygodnia</small><strong>${esc(WD_LONG[favoriteDay])}</strong><small>${favoriteDayCount} ${plural(favoriteDayCount, 'seans', 'seanse', 'seansów')}</small></div>
+      <div class="ticket-stats__metric"><small>Najczęstsza godzina</small><strong>${esc(favoriteTime)}</strong><small>${favoriteTimeCount} ${plural(favoriteTimeCount, 'seans', 'seanse', 'seansów')}</small></div>
+      <div class="ticket-stats__metric"><small>Ulubione kino</small><strong>${esc(favoriteCinema)}</strong><small>${favoriteCinemaCount} ${plural(favoriteCinemaCount, 'seans', 'seanse', 'seansów')}</small></div>
+    </div>
+  </div>`;
+}
+
+function statistics(watched) {
+  if (!statsVisible) return '';
+  const realHistory = watched.filter(validDate);
+  return `<div class="ticket-stats">
+    <h2>Statystyki seansów</h2>
+    <p class="meta">Podsumowanie liczy tylko seanse oznaczone jako obejrzane.</p>
+    ${realHistory.length ? statsSummary(realHistory) : '<p class="ticket-stats__empty">Nie ma jeszcze obejrzanych seansów. Oznacz bilet jako obejrzany, aby zacząć budować swoje podsumowanie.</p>'}
+  </div>`;
+}
+
+function viewControls(showWatched, watchedCount) {
+  const modes = [
+    ['list', 'Lista', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
+    ['calendar', 'Kalendarz', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M12 12.5v5M9.5 15h5'],
+    ['months', 'Miesiące', 'M3 5h18v16H3zM3 9h18M7 3v4M17 3v4M7 12h2M12 12h2M17 12h.01M7 16h2M12 16h2M17 16h.01'],
+  ];
+  return `<section class="sec ticket-controls">
+    <h2>Przeglądanie</h2>
+    <div class="options tools ticket-view-tools" role="group" aria-label="Widok biletów">${modes.map(([mode, label, icon]) => `<button class="option" data-ticket-view="${mode}" aria-pressed="${ticketView === mode}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg><span>${label}</span></button>`).join('')}</div>
+    ${watchedCount ? `<button class="btn btn--wide" id="watched-toggle" aria-expanded="${showWatched}">${showWatched ? 'Ukryj' : 'Pokaż'} obejrzane (${watchedCount})</button>` : ''}
+  </section>`;
+}
+
+function statsControls(watched) {
+  return `<section class="ticket-stats-area">
+    <button class="btn ticket-stats__toggle" id="ticket-stats-toggle" aria-expanded="${statsVisible}">${statsVisible ? 'Ukryj statystyki' : 'Pokaż statystyki'}</button>
+    ${statistics(watched)}
+  </section>`;
+}
+
+function calendarView(list, isListed) {
+  const months = [...new Set(list.map((x) => x.t.slice(0, 7)))].sort();
+  if (!months.length) return '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
+  const currentMonth = TODAY.slice(0, 7);
+  const nearMonth = months.reduce((best, month) => Math.abs(monthNumber(month) - monthNumber(currentMonth)) < Math.abs(monthNumber(best) - monthNumber(currentMonth)) ? month : best);
+  const month = months.includes(calendarMonth) ? calendarMonth : nearMonth;
+  const monthIndex = months.indexOf(month);
+  const byDay = new Map();
+  for (const x of list) {
+    const day = x.t.slice(0, 10);
+    if (!day.startsWith(month)) continue;
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(x);
+  }
+  const selectedDay = calendarDay.startsWith(month) && byDay.has(calendarDay) ? calendarDay : [...byDay.keys()].sort()[0];
+  const first = `${month}-01`;
+  const cells = [];
+  for (let day = first; day.startsWith(month); day = addDays(day, 1)) {
+    const { day: number, m, wd } = parts(day);
+    const shows = byDay.get(day) || [];
+    const count = shows.length;
+    const start = day === first ? ` style="grid-column-start:${((wd + 6) % 7) + 1}"` : '';
+    cells.push(count
+      ? `<button class="month__day" data-ticket-day="${day}" aria-pressed="${day === selectedDay}" aria-label="${number} ${MON_GEN[m - 1]}, ${count} ${plural(count, 'seans', 'seanse', 'seansów')}"${start}><span class="ticket-calendar__covers">${shows.slice(0, 3).map((x) => ticketPoster(x.poster, x.filmId)).join('')}</span><b>${number}</b><i>${count}</i></button>`
+      : `<span class="month__day"${start}><b>${number}</b></span>`);
+  }
+  const arrow = (target, label, path) => `<button class="btn" ${target ? `data-ticket-month="${target}"` : 'disabled'} aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
+  const selected = list.filter((x) => x.t.startsWith(`${selectedDay}T`));
+  return `<section class="ticket-calendar">
+    <section class="sec"><h2>${esc(dayLong(selectedDay))}</h2>${cards(sortedTickets(selected), isListed)}</section>
+    <div class="card month">
+      <div class="month__head">${arrow(months[monthIndex - 1], 'Poprzedni miesiąc', 'm15 5-7 7 7 7')}<h2>${esc(monthName(month))}</h2>${arrow(months[monthIndex + 1], 'Następny miesiąc', 'm9 5 7 7-7 7')}</div>
+      <div class="month__grid">${['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'].map((x) => `<small>${x}</small>`).join('')}${cells.join('')}</div>
+    </div>
+  </section>`;
+}
+
+function monthsView(list, isListed) {
+  const months = new Map();
+  for (const x of sortedTickets(list)) {
+    const month = x.t.slice(0, 7);
+    if (!months.has(month)) months.set(month, []);
+    months.get(month).push(x);
+  }
+  return [...months].sort(([a], [b]) => b.localeCompare(a)).map(([month, entries]) => `
+    <section class="sec ticket-month-group">
+      <h2>${esc(monthName(month))}<small>${entries.length} ${plural(entries.length, 'seans', 'seanse', 'seansów')}</small></h2>
+      ${cards(entries, isListed)}
+    </section>`).join('');
+}
+
 export function ticketsHtml({ showWatched, isListed }) {
-  const cards = (list) => `<div class="results">${list.map((x) => ticketCard(x, isListed)).join('')}</div>`;
-  const active = tickets.filter((x) => !x.watched);
   const watched = tickets.filter((x) => x.watched);
+  const visible = tickets.filter((x) => !x.watched || showWatched);
+  let content = '';
+  if (ticketView === 'calendar') content = calendarView(sortedTickets(visible), isListed);
+  else if (ticketView === 'months') content = monthsView(visible, isListed) || '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
+  else content = visible.length ? cards(sortedTickets(visible), isListed) : '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
   return `<h1>Bilety</h1>
-    <section class="sec">${active.length ? cards(active) : `<div class="empty"><h3>Brak biletów</h3><p>Otwórz film i dodaj seans do kalendarza, a pojawi się tutaj.</p><button class="btn btn--p btn--wide" data-view="repertuar">Przejdź do repertuaru</button></div>`}</section>
-    ${watched.length ? `<section class="sec"><button class="btn btn--wide" id="watched-toggle" aria-expanded="${showWatched}">${showWatched ? 'Ukryj' : 'Pokaż'} obejrzane (${watched.length})</button>${showWatched ? `<div class="sec">${cards(watched.toReversed ? watched.toReversed() : [...watched].reverse())}</div>` : ''}</section>` : ''}
-    ${tickets.length ? '<p class="note sec">Usunięcie biletu nie usuwa wydarzenia z kalendarza w telefonie.</p>' : ''}`;
+    ${tickets.length ? viewControls(showWatched, watched.length) : ''}
+    ${tickets.length ? content : `<section class="sec"><div class="empty"><h3>Brak biletów</h3><p>Otwórz film i dodaj seans do Biletów lub kalendarza, a pojawi się tutaj.</p><button class="btn btn--p btn--wide" data-view="repertuar">Przejdź do repertuaru</button></div></section>`}
+    ${statsControls(watched)}
+    ${tickets.length ? '<p class="note ticket-removal-note">Usunięcie biletu nie usuwa wydarzenia z kalendarza w telefonie.</p>' : ''}`;
 }
