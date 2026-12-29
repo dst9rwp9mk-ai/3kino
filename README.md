@@ -30,8 +30,9 @@ Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Helios
   okładki i bilet wybranego dnia nad siatką miesiąca. Okładki zapisanych filmów są zachowywane na urządzeniu,
   także gdy film zniknie z repertuaru. Opcjonalne statystyki pokazują liczbę obejrzanych seansów oraz
   najczęstszy dzień tygodnia, godzinę i kino.
-- **Ustawienia** — odświeżanie repertuaru oraz data, liczby tytułów i seansów i źródła danych; tryb jasny
-  albo ciemny, kolor przycisków, szklane menu, duże kafelki polecanych filmów, oceny i logotypy. Kategorie
+- **Ustawienia** — odświeżanie repertuaru oraz data, liczby tytułów i seansów i źródła danych; sześć motywów:
+  jasny, ciemny, AMOLED, zgodny z systemem, wysoki kontrast i sepia. Motywy wybiera się na kafelkach z ikonami.
+  Dostępne są też kolor przycisków, szklane menu, duże kafelki polecanych filmów, oceny i logotypy. Kategorie
   ustawień można zwijać, a ich stan jest zapamiętywany. Wyłączony rodzaj etykiety (np. Kino Kobiet) ukrywa
   swoje seanse w repertuarze.
 - Wygląd dopasowany do iPhone'a, ulubione i ustawienia zapamiętywane na urządzeniu.

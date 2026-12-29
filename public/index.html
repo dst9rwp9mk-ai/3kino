@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-theme="dark">
+<html lang="pl" data-theme="system">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,7 +14,7 @@
     (function () {
       var t = null;
       try { t = localStorage.getItem('trojkino:theme'); } catch (e) {}
-      if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      if (['light', 'dark', 'amoled', 'system', 'contrast', 'sepia'].indexOf(t) < 0) t = 'system';
       document.documentElement.dataset.theme = t;
     })();
   </script>
@@ -50,7 +50,7 @@
             </select>
           </label>
           <button class="option" id="layout">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v5H4zM4 14h5v5H4zM13 7h7M13 16h7"/></svg>
+            <svg id="layout-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v5H4zM4 14h5v5H4zM13 7h7M13 16h7"/></svg>
             <span><small>Układ</small><span id="layout-label"></span></span>
           </button>
         </div>
