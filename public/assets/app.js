@@ -226,13 +226,15 @@ function centerSelectedDay(root) {
 }
 
 /* ───────── Widok: repertuar ───────── */
-const icon = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
-const CINEMA_ICONS = {
-  all: icon('<path d="M4 4h6.500v6.500H4zM13.500 4H20v6.500h-6.500zM4 13.500h6.500V20H4zM13.500 13.500H20V20h-6.500z"/>'),
-  helios: icon('<circle cx="12" cy="12" r="4"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/>'),
-  gcf: icon('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="7.500" r="1.700"/><circle cx="16.500" cy="12" r="1.700"/><circle cx="12" cy="16.500" r="1.700"/><circle cx="7.500" cy="12" r="1.700"/>'),
+const ALL_CINEMAS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6.500v6.500H4zM13.500 4H20v6.500h-6.500zM4 13.500h6.500V20H4zM13.500 13.500H20V20h-6.500z"/></svg>';
+const CINEMA_LOGOS = {
+  helios: 'assets/helios-mark.svg',
+  gcf: 'assets/gcf-mark.svg',
 };
-const cinemaIcon = (id) => CINEMA_ICONS[id.split('-')[0]] || CINEMA_ICONS.all;
+function cinemaIcon(id) {
+  const logo = CINEMA_LOGOS[id.split('-')[0]];
+  return logo ? `<img class="cinema-logo" src="${logo}" alt="">` : ALL_CINEMAS_ICON;
+}
 /** Małe kafelki kin w przyklejonym pasku. */
 function miniCinemasHtml() {
   const mini = (id, short, label, on) => `<button class="mini" data-cinema="${id}" aria-pressed="${on}" aria-label="${esc(label)}">${cinemaIcon(id)}<span>${esc(short)}</span></button>`;
@@ -395,7 +397,7 @@ function toggleSetting(btn) {
 function dataStatus() {
   const g = DATA.generatedAt;
   const ageH = (new Date(`${NOW}:00Z`) - new Date(`${g}:00Z`)) / 36e5;
-  const failed = SYNC === 'error' ? ' · <span class="stale">nie udało się odświeżyć, zostają poprzednie dane</span>' : SYNC === 'ok' ? ' · nowszych jeszcze nie ma' : '';
+  const failed = SYNC === 'error' ? ' · <span class="stale">nie udało się odświeżyć, zostają poprzednie dane</span>' : '';
   const stale = ageH > 36 ? ` · <span class="stale">dane mogą być nieaktualne (ostatnie odświeżenie ${Math.round(ageH / 24)} dni temu)</span>` : '';
   return `Dane z <b>${esc(dayShort(g.slice(0, 10)))}, ${g.slice(11)}</b>${failed}${stale}`;
 }
@@ -708,7 +710,7 @@ function bind() {
     }
     if (t.id === 'filters-open') return openFilters();
     if (t.id === 'filters-show' || t.id === 'filters-close') return $('#filters').close();
-    if (t.id === 'sync') return sync();
+    if (t.id === 'sync') return sync(true);
     if (t.id === 'cal-open') return openCalendar();
     if (t.id === 'cal-close') return $('#calendar').close();
     if (d.rates) return showRates(+d.rates);
@@ -830,8 +832,26 @@ function bind() {
   });
 }
 
-/* ───────── Dane: wczytanie z GitHub Pages ───────── */
+/* ───────── Wczytywanie repertuaru ───────── */
 let SYNC = 'idle'; // idle | syncing | ok | error
+let syncMessageTimer;
+
+function showSyncMessage(message) {
+  const status = $('#sync-message');
+  clearTimeout(syncMessageTimer);
+  status.textContent = message;
+  syncMessageTimer = setTimeout(() => { status.textContent = ''; }, 8000);
+}
+
+function upcomingScreeningKeys(data, now) {
+  const keys = new Set();
+  for (const film of data.films) {
+    for (const { c, t, url } of film.screenings) {
+      if (t >= now) keys.add(`${c}|${t}|${url}`);
+    }
+  }
+  return keys;
+}
 
 async function load() {
   const res = await fetch(`data/repertoire.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -843,19 +863,30 @@ function show(data) {
   renderFoot();
   rerender();
 }
-async function sync() {
+async function sync(manual = false) {
   if (SYNC === 'syncing') return;
+  if (manual) $('#sync-message').textContent = '';
   SYNC = 'syncing';
   renderFoot();
   try {
     const data = await load();
+    const now = nowWarsaw();
+    const previous = upcomingScreeningKeys(DATA, now);
+    const current = upcomingScreeningKeys(data, now);
+    const added = [...current].filter((key) => !previous.has(key)).length;
     SYNC = 'ok';
-    if (data.generatedAt !== DATA.generatedAt) return show(data);
+    if (data.generatedAt !== DATA.generatedAt || added || current.size !== previous.size) show(data);
+    else renderFoot();
+    if (manual || added) {
+      const count = `${nf.format(added)} ${plural(added, 'nowy seans', 'nowe seanse', 'nowych seansów')}`;
+      showSyncMessage(added ? `Dodano ${count}.` : 'Brak nowych seansów.');
+    }
   } catch (err) {
     console.warn(`Odświeżanie danych: ${err.message}`);
     SYNC = 'error';
+    renderFoot();
+    if (manual) showSyncMessage('Nie udało się odświeżyć repertuaru.');
   }
-  renderFoot();
 }
 
 /* ───────── Start ───────── */
