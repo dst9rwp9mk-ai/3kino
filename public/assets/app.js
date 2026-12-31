@@ -527,7 +527,11 @@ function renderPremieres() {
     S.premDay = [...groups.keys()].sort()[0];
     store.set('premDay', S.premDay);
   }
-  const mode = (v, label) => `<button class="option" data-prem-mode="${v}" aria-pressed="${v === S.premMode}">${label}</button>`;
+  const premiereModes = {
+    list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>',
+    month: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>',
+  };
+  const mode = (v, label) => `<button class="option" data-prem-mode="${v}" aria-pressed="${v === S.premMode}">${premiereModes[v]}<span>${label}</span></button>`;
   const body = month ? premiereCalendar(groups, S.premDay) + section(S.premDay) : [...groups.keys()].map(section).join('');
   const stickyMeta = month
     ? (() => {
