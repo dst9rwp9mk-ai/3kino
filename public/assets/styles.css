@@ -171,6 +171,11 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 
 .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tools { margin-top: 12px; }
+.premiere-tools { position: sticky; top: var(--safe-t); z-index: 12; margin: 12px calc(var(--pad) * -1) 0; padding: 8px var(--pad); background: var(--bg); }
+.premiere-tools .tools { margin-top: 0; }
+.premiere-current { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; min-height: 24px; }
+.premiere-current b { font-size: 15px; line-height: 1.2; }
+.premiere-current span { font-size: 13px; color: var(--muted); }
 .option { position: relative; min-height: 60px; min-width: 0; padding: 8px 14px; border-radius: 14px; background: var(--card); display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 16px; line-height: 1.2; }
 .option > span { min-width: 0; overflow-wrap: anywhere; }
 .option small { display: block; }
@@ -272,6 +277,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .t--mine small { color: #fff; }
 .t--mine small:last-child::before { content: '✓ '; }
 .ticket--mine { --card: var(--mine-card); --tile: var(--mine-tile); }
+.ticket--watched { --card: var(--mine-card); --tile: var(--mine-tile); }
+.ticket--watched .ticket__top, .ticket--watched .ticket__bottom { background: var(--mine-card); }
 .badge--mine { background: var(--mine); color: #fff; font-weight: 600; }
 .tile--mine { display: flex; flex-direction: column; width: 100%; min-width: 0; background: transparent; align-self: start; }
 .tile--mine .tile__top { display: block; width: 100%; flex: none; padding: 0; border-radius: 18px 18px 0 0; background: var(--mine-card); text-align: left; overflow: hidden; -webkit-mask: radial-gradient(circle 9px at 0 100%, #0000 97%, #000), radial-gradient(circle 9px at 100% 100%, #0000 97%, #000); -webkit-mask-composite: source-in; mask: radial-gradient(circle 9px at 0 100%, #0000 97%, #000), radial-gradient(circle 9px at 100% 100%, #0000 97%, #000); mask-composite: intersect; }
@@ -364,6 +371,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .sheet::backdrop { background: rgb(0 0 0 / 0.5); }
 .sheet[open] { animation: slide-up 0.32s cubic-bezier(0.32, 0.72, 0, 1); }
 .sheet.is-closing { animation: slide-down 0.22s ease-in forwards; }
+.sheet.is-swiping { animation: none; transition: none; }
 @keyframes slide-up { from { transform: translateY(100%); } }
 @keyframes slide-down { to { transform: translateY(100%); } }
 

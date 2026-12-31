@@ -24,7 +24,7 @@ const S = {
   q: '',
   favs: new Set(store.get('favs', [])),
   premMode: store.get('premMode', 'list'), // list | month
-  premDay: null, // dzień wybrany w kalendarzu premier
+  premDay: store.get('premDay', null), // dzień wybrany w kalendarzu premier
   showWatched: false,
   hidden: new Set(store.get('hidden', [])), // wyłączone w Ustawieniach: widoki, logotypy albo etykiety i ich seanse
 };
@@ -453,17 +453,44 @@ function renderHero(list) {
 }
 
 /* ───────── Widok: premiery ───────── */
+function updatePremiereSticky() {
+  if (S.view !== 'premiery' || S.premMode === 'month') return;
+  const meta = $('#premiere-current');
+  if (!meta) return;
+  const sections = $$('[data-premiere-date]');
+  if (!sections.length) return;
+  const threshold = $('.premiere-tools')?.getBoundingClientRect().bottom || 100;
+  let current = sections[0];
+  let passed = false;
+  for (const section of sections) {
+    if (section.getBoundingClientRect().top <= threshold) {
+      current = section;
+      passed = true;
+    }
+  }
+  meta.hidden = !passed;
+  if (!passed) return;
+  const date = current.dataset.premiereDate;
+  const p = parts(date);
+  const d = diffDays(TODAY, date);
+  meta.innerHTML = `<b>${p.day} ${MON_GEN[p.m - 1]}</b><span>${WD_LONG[p.wd]}, ${d === 1 ? 'jutro' : `za ${d} dni`}</span>`;
+}
 function premiereCard(u) {
   const f = u.filmId ? byId.get(u.filmId) : null;
   const early = f?.sc?.filter((s) => s.t.slice(0, 10) < u.premiereDate).length || 0;
   const sale = early ? `Przedpremiery: ${showCount(early)}` : f?.sc?.length ? `Bilety w sprzedaży: ${showCount(f.sc.length)}` : '';
   const want = u.fw?.wantToSee || 0;
-  return `<button class="ticket premiere" data-open="${u.filmId || u.id}">
-    <span class="ticket__top film"><span class="poster">${img(u.poster)}</span>
+  const filmId = u.filmId || u.id;
+  return `<article class="ticket premiere">
+    <div class="ticket__top film" data-open="${filmId}">
+      <span class="poster">${img(u.poster)}</span>
       <span class="film__body"><h3>${esc(u.title)}</h3>
         <span class="meta">${esc([(u.genres || []).slice(0, 2).join(', '), u.directors?.[0] && `reż. ${u.directors[0]}`].filter(Boolean).join(', '))}</span>
-        ${sale ? `<span class="badges"><span class="badge badge--on">${sale}</span></span>` : ''}</span></span>
-    <span class="ticket__bottom premiere__foot"><b>${esc(u.where.map(shortCinema).join(', '))}</b>${want ? `<span class="meta">Chce zobaczyć: ${nf.format(want)}</span>` : ''}</span></button>`;
+        ${sale ? `<span class="badges"><span class="badge badge--on">${sale}</span></span>` : ''}</span>
+      ${favBtn(filmId)}
+    </div>
+    <button class="ticket__bottom premiere__foot" data-open="${filmId}"><b>${esc(u.where.map(shortCinema).join(', '))}</b>${want ? `<span class="meta">Chce zobaczyć: ${nf.format(want)}</span>` : ''}</button>
+  </article>`;
 }
 function renderPremieres() {
   const groups = new Map();
@@ -472,13 +499,24 @@ function renderPremieres() {
   const section = (date) => {
     const p = parts(date);
     const d = diffDays(TODAY, date);
-    return `<section><div class="summary"><h2>${p.day} ${MON_GEN[p.m - 1]}</h2><p>${WD_LONG[p.wd]}, ${d === 1 ? 'jutro' : `za ${d} dni`}</p></div><div class="results">${groups.get(date).map(premiereCard).join('')}</div></section>`;
+    return `<section data-premiere-date="${date}"><div class="summary"><h2>${p.day} ${MON_GEN[p.m - 1]}</h2><p>${WD_LONG[p.wd]}, ${d === 1 ? 'jutro' : `za ${d} dni`}</p></div><div class="results">${groups.get(date).map(premiereCard).join('')}</div></section>`;
   };
   const month = S.premMode === 'month';
-  if (!groups.has(S.premDay)) S.premDay = [...groups.keys()].sort()[0];
+  if (!groups.has(S.premDay)) {
+    S.premDay = [...groups.keys()].sort()[0];
+    store.set('premDay', S.premDay);
+  }
   const mode = (v, label) => `<button class="option" data-prem-mode="${v}" aria-pressed="${v === S.premMode}">${label}</button>`;
   const body = month ? premiereCalendar(groups, S.premDay) + section(S.premDay) : [...groups.keys()].map(section).join('');
-  $('#view-premiery').innerHTML = `<h1>Premiery</h1>${groups.size ? `<div class="options tools">${mode('list', 'Lista')}${mode('month', 'Kalendarz')}</div>${body}` : '<div class="empty"><h3>Brak zapowiedzi</h3></div>'}`;
+  const stickyMeta = month
+    ? (() => {
+        const p = parts(S.premDay);
+        const d = diffDays(TODAY, S.premDay);
+        return `<div class="premiere-current"><b>${p.day} ${MON_GEN[p.m - 1]}</b><small>${WD_LONG[p.wd]}, ${d === 1 ? 'jutro' : `za ${d} dni`}</small></div>`;
+      })()
+    : '<div class="premiere-current" id="premiere-current"></div>';
+  $('#view-premiery').innerHTML = `<h1>Premiery</h1>${groups.size ? `<div class="premiere-tools"><div class="options tools">${mode('list', 'Lista')}${mode('month', 'Kalendarz')}</div>${stickyMeta}</div>${body}` : '<div class="empty"><h3>Brak zapowiedzi</h3></div>'}`;
+  updatePremiereSticky();
 }
 
 /* ───────── Widok: bilety ───────── */
@@ -857,6 +895,53 @@ function resetFilters(all = false) {
 /* ───────── Zdarzenia ───────── */
 function bind() {
   let stuckFrame = 0;
+  const bindSwipeToClose = (dialog, close) => {
+    if (!dialog) return;
+    let startY = null;
+    let startX = null;
+    let dragging = false;
+    dialog.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      const rect = dialog.getBoundingClientRect();
+      const scroll = dialog.querySelector('.panel__scroll, .sheet__scroll');
+      if (event.clientY - rect.top > 110 || (scroll && scroll.scrollTop > 0)) return;
+      startY = event.clientY;
+      startX = event.clientX;
+      dragging = false;
+    });
+    dialog.addEventListener('pointermove', (event) => {
+      if (startY === null) return;
+      const dy = event.clientY - startY;
+      const dx = event.clientX - startX;
+      if (!dragging && dy > 8 && dy > Math.abs(dx)) dragging = true;
+      if (!dragging) return;
+      dialog.classList.add('is-swiping');
+      dialog.style.transform = `translateY(${Math.max(0, dy)}px)`;
+    });
+    const finish = () => {
+      if (startY === null) return;
+      const dy = dialog.classList.contains('is-swiping') ? dialog.style.transform : '';
+      dialog.classList.remove('is-swiping');
+      dialog.style.transform = '';
+      const distance = dragging ? Number.parseFloat(dy.match(/[\d.]+/)?.[0] || '0') : 0;
+      startY = null;
+      startX = null;
+      dragging = false;
+      if (distance >= 80) close();
+    };
+    dialog.addEventListener('pointerup', finish);
+    dialog.addEventListener('pointercancel', () => {
+      startY = null;
+      startX = null;
+      dragging = false;
+      dialog.classList.remove('is-swiping');
+      dialog.style.transform = '';
+    });
+  };
+  bindSwipeToClose($('#sheet'), closeFilm);
+  bindSwipeToClose($('#filters'), () => $('#filters').close());
+  bindSwipeToClose($('#settings'), () => $('#settings').close());
+  bindSwipeToClose($('#calendar'), () => $('#calendar').close());
   const updateStuckBar = () => {
     const bar = $('#bar');
     if (!bar) return;
@@ -865,7 +950,10 @@ function bind() {
   };
   addEventListener('scroll', () => {
     cancelAnimationFrame(stuckFrame);
-    stuckFrame = requestAnimationFrame(updateStuckBar);
+    stuckFrame = requestAnimationFrame(() => {
+      updateStuckBar();
+      updatePremiereSticky();
+    });
   }, { passive: true });
   addEventListener('resize', updateStuckBar);
   updateStuckBar();
@@ -961,6 +1049,7 @@ function bind() {
     }
     if (d.prem) {
       S.premDay = d.prem;
+      store.set('premDay', S.premDay);
       renderPremieres();
       return $(`.month__day[data-prem="${d.prem}"]`).focus({ preventScroll: true });
     }

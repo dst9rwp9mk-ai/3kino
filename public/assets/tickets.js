@@ -106,7 +106,7 @@ const ended = (x) => new Date(Date.parse(`${x.t}:00Z`) + x.minutes * 6e4).toISOS
 function ticketCard(x, isListed) {
   const open = isListed(x.filmId) ? `data-open="${esc(x.filmId)}"` : '';
   const key = esc(x.key);
-  return `<article class="ticket">
+  return `<article class="ticket ${x.watched ? 'ticket--watched' : ''}">
     <div class="ticket__top film" ${open}>
       <div class="poster">${ticketPoster(x.poster, x.filmId)}</div>
       <div class="film__body">
