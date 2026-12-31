@@ -202,9 +202,24 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .ticket [data-open] { cursor: pointer; }
 .ticket__cinema { margin: 14px 0 8px; font-size: 14px; font-weight: 600; }
 .ticket__cinema:first-child { margin-top: 2px; }
-.ticket-view-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ticket-view-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ticket-view-tools .option { justify-content: center; gap: 8px; padding: 8px; font-size: 14px; }
 .ticket-view-tools .option svg { width: 20px; height: 20px; color: currentColor; }
+.ticket-controls--sticky { position: sticky; top: var(--safe-t); z-index: 12; margin: 12px calc(var(--pad) * -1) 0; padding: 8px var(--pad); background: var(--bg); }
+.ticket-controls--sticky h2 { margin-bottom: 8px; }
+.ticket-posters { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 12px; align-items: start; }
+.ticket-posters .ticket { height: 100%; }
+.ticket-posters .ticket__top { padding: 10px; }
+.ticket-posters .ticket__top .poster { width: 100%; height: auto; aspect-ratio: 2 / 3; border-radius: 12px; }
+.ticket-posters .ticket__top.film { display: block; }
+.ticket-posters .ticket__top .film__body { margin-top: 10px; }
+.ticket-cinema { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--text); }
+.ticket-cinema > span:last-child { display: grid; min-width: 0; }
+.ticket-cinema b { font-size: 13px; font-weight: 600; }
+.ticket-cinema small { margin-top: 1px; font-size: 11px; }
+.ticket-cinema-logo { width: 28px; height: 28px; padding: 3px; border-radius: 7px; background: #fff; color-scheme: light; object-fit: contain; }
+.ticket-posters .ticket__bottom { gap: 6px; grid-auto-flow: row; }
+.ticket-posters .ticket__bottom .btn { min-height: 44px; padding-inline: 8px; font-size: 13px; }
 .ticket-controls + .results, .ticket-controls + .ticket-calendar, .ticket-controls + .empty { margin-top: 24px; }
 .ticket-calendar { display: grid; gap: 24px; }
 .ticket-calendar > .sec, .ticket-calendar .month { margin-top: 0; }
@@ -291,8 +306,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .tile--mine .tile__bottom { position: relative; display: block; padding: 14px; border-radius: 0 0 18px 18px; background: var(--mine-card); -webkit-mask: radial-gradient(circle 9px at 0 0, #0000 97%, #000), radial-gradient(circle 9px at 100% 0, #0000 97%, #000); -webkit-mask-composite: source-in; mask: radial-gradient(circle 9px at 0 0, #0000 97%, #000), radial-gradient(circle 9px at 100% 0, #0000 97%, #000); mask-composite: intersect; }
 .tile--mine .tile__bottom::before { content: ''; position: absolute; left: 16px; right: 16px; top: 0; border-top: 2px dashed var(--mine); }
 .tile--mine .poster { position: relative; }
-.when { margin-top: 6px; font-size: 15px; }
-.when b { display: block; font-size: 24px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.when { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 1px 8px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--tile); }
+.when small { grid-column: 1 / -1; font-size: 12px; font-weight: 600; }
+.when b { display: block; font-size: clamp(24px, 7vw, 30px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.when span { font-size: clamp(12px, 3.5vw, 14px); color: var(--muted); }
 .btn--danger { color: var(--stale); }
 
 .summary { padding: 28px 0 14px; }
@@ -378,14 +395,14 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .panel[open] { display: flex; flex-direction: column; }
 .panel__head { display: flex; align-items: center; justify-content: space-between; padding: 16px var(--pad) 12px; }
 .panel__head .btn { min-height: 44px; background: none; color: var(--accent); }
-.panel__head > :last-child { margin-right: -14px; }
+.panel__head > :last-child { margin-right: 0; }
 .panel__scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--pad) 24px; }
 .panel__foot { padding: 12px var(--pad) calc(var(--safe-b) + 12px); background: var(--bar); border-top: 1px solid var(--line); }
 .panel__foot .btn { margin: 0; }
 .panel__foot .note { margin-top: 8px; text-align: center; }
 .panel__close { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--card); }
 .panel__close svg { width: 20px; height: 20px; }
-.sheet__close { position: fixed; top: calc(var(--safe-t) + 20px); right: max(var(--pad), calc((100vw - 680px) / 2 + var(--pad))); z-index: 6; }
+.sheet__close { position: absolute; top: calc(var(--safe-t) + 12px); right: var(--pad); z-index: 6; }
 .fgroup { padding-top: 20px; }
 .fgroup:first-child { padding-top: 4px; }
 .fgroup h3 { margin-bottom: 10px; }

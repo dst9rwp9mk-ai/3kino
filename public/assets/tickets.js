@@ -5,7 +5,7 @@ let tickets = store.get('tickets', []);
 if (!Array.isArray(tickets)) tickets = [];
 const save = () => store.set('tickets', tickets);
 
-const VIEWS = ['list', 'calendar', 'months'];
+const VIEWS = ['list', 'posters', 'calendar', 'months'];
 let ticketView = store.get('ticketView', 'list');
 let calendarMonth = store.get('ticketCalendarMonth', '');
 let calendarDay = store.get('ticketCalendarDay', '');
@@ -106,13 +106,17 @@ const ended = (x) => new Date(Date.parse(`${x.t}:00Z`) + x.minutes * 6e4).toISOS
 function ticketCard(x, isListed) {
   const open = isListed(x.filmId) ? `data-open="${esc(x.filmId)}"` : '';
   const key = esc(x.key);
+  const date = parts(x.t.slice(0, 10));
+  const fullDate = `${date.day} ${MON_GEN[date.m - 1]} ${date.y}`;
+  const cinemaKey = /gcf/i.test(x.cinema || '') ? 'gcf' : 'helios';
+  const cinemaLogo = `<img class="ticket-cinema-logo" src="assets/${cinemaKey}-mark.svg" alt="">`;
   return `<article class="ticket ${x.watched ? 'ticket--watched' : ''}">
     <div class="ticket__top film" ${open}>
       <div class="poster">${ticketPoster(x.poster, x.filmId)}</div>
       <div class="film__body">
         <h3>${open ? `<button ${open}>${esc(x.title)}</button>` : esc(x.title)}</h3>
-        <p class="when"><b>${x.t.slice(11)}</b>${esc(dayLong(x.t.slice(0, 10)))}</p>
-        <p class="meta">${esc(x.cinema)}<br>${esc(x.address)}</p>
+        <p class="when"><small>${esc(WD_LONG[date.wd])}</small><b>${x.t.slice(11)}</b><span>${esc(fullDate)}</span></p>
+        <p class="ticket-cinema"><span>${cinemaLogo}</span><span><b>${esc(x.cinema)}</b><small>${esc(x.address)}</small></span></p>
         ${ended(x) && !x.watched ? '<div class="badges"><span class="badge">Po seansie</span></div>' : ''}
       </div>
     </div>
@@ -123,7 +127,7 @@ function ticketCard(x, isListed) {
   </article>`;
 }
 
-const cards = (list, isListed) => `<div class="results">${list.map((x) => ticketCard(x, isListed)).join('')}</div>`;
+const cards = (list, isListed, posters = false) => `<div class="results${posters ? ' ticket-posters' : ''}">${list.map((x) => ticketCard(x, isListed)).join('')}</div>`;
 const monthName = (month) => utc(`${month}-01`).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const monthNumber = (month) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
 const validDate = (x) => typeof x.t === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x.t);
@@ -174,10 +178,11 @@ function statistics(watched) {
 function viewControls(showWatched, watchedCount) {
   const modes = [
     ['list', 'Lista', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
+    ['posters', 'Plakaty', 'M4 5h5v5H4zM4 14h5v5H4zM13 7h7M13 16h7'],
     ['calendar', 'Kalendarz', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M12 12.5v5M9.5 15h5'],
     ['months', 'Miesiące', 'M3 5h18v16H3zM3 9h18M7 3v4M17 3v4M7 12h2M12 12h2M17 12h.01M7 16h2M12 16h2M17 16h.01'],
   ];
-  return `<section class="sec ticket-controls">
+  return `<section class="sec ticket-controls ticket-controls--sticky">
     <h2>Przeglądanie</h2>
     <div class="options tools ticket-view-tools" role="group" aria-label="Widok biletów">${modes.map(([mode, label, icon]) => `<button class="option" data-ticket-view="${mode}" aria-pressed="${ticketView === mode}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg><span>${label}</span></button>`).join('')}</div>
     ${watchedCount ? `<button class="btn btn--wide" id="watched-toggle" aria-expanded="${showWatched}">${showWatched ? 'Ukryj' : 'Pokaż'} obejrzane (${watchedCount})</button>` : ''}
@@ -248,6 +253,7 @@ export function ticketsHtml({ showWatched, isListed }) {
   let content = '';
   if (ticketView === 'calendar') content = calendarView(sortedTickets(visible), isListed);
   else if (ticketView === 'months') content = monthsView(visible, isListed) || '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
+  else if (ticketView === 'posters') content = visible.length ? cards(sortedTickets(visible), isListed, true) : '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
   else content = visible.length ? cards(sortedTickets(visible), isListed) : '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
   return `<h1>Bilety</h1>
     ${tickets.length ? viewControls(showWatched, watched.length) : ''}

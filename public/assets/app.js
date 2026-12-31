@@ -733,6 +733,24 @@ function hideFilm() {
   sheet.classList.add('is-closing');
   sheet.addEventListener('animationend', done, { once: true });
 }
+function closeDialog(dialog) {
+  if (!dialog?.open || dialog.classList.contains('is-closing')) return;
+  if (reduced) {
+    dialog.close();
+    return;
+  }
+  dialog.classList.remove('is-swiping');
+  dialog.style.transform = '';
+  dialog.classList.add('is-closing');
+  const done = () => {
+    dialog.classList.remove('is-closing');
+    dialog.close();
+  };
+  dialog.addEventListener('animationend', done, { once: true });
+  setTimeout(() => {
+    if (dialog.open && dialog.classList.contains('is-closing')) done();
+  }, 260);
+}
 function openFilm(id, opts) {
   if (!byId.has(id)) return;
   history.pushState({ tk: 1 }, '', `#film=${encodeURIComponent(id)}`);
@@ -939,9 +957,9 @@ function bind() {
     });
   };
   bindSwipeToClose($('#sheet'), closeFilm);
-  bindSwipeToClose($('#filters'), () => $('#filters').close());
-  bindSwipeToClose($('#settings'), () => $('#settings').close());
-  bindSwipeToClose($('#calendar'), () => $('#calendar').close());
+  bindSwipeToClose($('#filters'), () => closeDialog($('#filters')));
+  bindSwipeToClose($('#settings'), () => closeDialog($('#settings')));
+  bindSwipeToClose($('#calendar'), () => closeDialog($('#calendar')));
   const updateStuckBar = () => {
     const bar = $('#bar');
     if (!bar) return;
@@ -1055,13 +1073,13 @@ function bind() {
     }
     if (t.id === 'filters-open') return openFilters();
     if (t.id === 'settings-open') return openSettings();
-    if (t.id === 'settings-close') return $('#settings').close();
-    if (t.id === 'filters-show' || t.id === 'filters-close') return $('#filters').close();
+    if (t.id === 'settings-close') return closeDialog($('#settings'));
+    if (t.id === 'filters-show' || t.id === 'filters-close') return closeDialog($('#filters'));
     if (t.id === 'sync') return sync(true);
     if (t.id === 'cal-open') return openCalendar('calendar');
     if (t.id === 'ticket-open') return openCalendar('ticket');
     if (t.id === 'ticket-save') return saveTicket();
-    if (t.id === 'cal-close') return $('#calendar').close();
+    if (t.id === 'cal-close') return closeDialog($('#calendar'));
     if (d.rates) return showRates(+d.rates);
     if (d.cal) {
       Object.assign(CAL, { t: d.cal, c: d.c });
@@ -1150,8 +1168,13 @@ function bind() {
   });
 
   $('#settings').addEventListener('click', (e) => {
-    if (e.target === $('#settings')) $('#settings').close();
+    if (e.target === $('#settings')) closeDialog($('#settings'));
   });
+  for (const id of ['filters', 'calendar']) {
+    $(`#${id}`).addEventListener('click', (e) => {
+      if (e.target === $(`#${id}`)) closeDialog($(`#${id}`));
+    });
+  }
   $('#q-clear').addEventListener('click', () => {
     $('#q').value = '';
     $('#q-clear').hidden = true;
