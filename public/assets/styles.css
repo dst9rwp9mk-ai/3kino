@@ -228,6 +228,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .rate__item { display: inline-flex; align-items: center; gap: 5px; }
 .source-logo { flex: none; width: 20px; height: 20px; border-radius: 4px; object-fit: contain; }
 .source-logo--link { width: 36px; height: 36px; border-radius: 9px; }
+.rate__item { color: inherit; text-decoration: none; }
 .hero .rate { padding: 0 16px; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .badge { padding: 3px 8px; border-radius: 7px; background: var(--tile); font-size: 13px; font-weight: 500; }
@@ -243,10 +244,11 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .badge--art { --hue: 252; }
 .badge--special { --hue: 24; }
 .badge--tech { --hue: 208; }
-:is(.badge--new, .badge--premiere, .badge--women, .badge--kids, .badge--sport, .badge--classic, .badge--stage, .badge--art, .badge--special, .badge--tech) { background: hsl(var(--hue) var(--sat, 85%) 90%); color: hsl(var(--hue) var(--sat, 85%) 24%); font-weight: 600; }
-:is([data-theme='dark'], [data-theme='amoled'], [data-theme='contrast']) :is(.badge--new, .badge--premiere, .badge--women, .badge--kids, .badge--sport, .badge--classic, .badge--stage, .badge--art, .badge--special, .badge--tech) { background: hsl(var(--hue) var(--sat, 55%) 21%); color: hsl(var(--hue) var(--sat, 90%) 82%); }
+.badge--gcf { --hue: 196; }
+:is(.badge--new, .badge--premiere, .badge--women, .badge--kids, .badge--sport, .badge--classic, .badge--stage, .badge--art, .badge--special, .badge--tech, .badge--gcf) { background: hsl(var(--hue) var(--sat, 85%) 90%); color: hsl(var(--hue) var(--sat, 85%) 24%); font-weight: 600; }
+:is([data-theme='dark'], [data-theme='amoled'], [data-theme='contrast']) :is(.badge--new, .badge--premiere, .badge--women, .badge--kids, .badge--sport, .badge--classic, .badge--stage, .badge--art, .badge--special, .badge--tech, .badge--gcf) { background: hsl(var(--hue) var(--sat, 55%) 21%); color: hsl(var(--hue) var(--sat, 90%) 82%); }
 @media (prefers-color-scheme: dark) {
-  [data-theme='system'] :is(.badge--new, .badge--premiere, .badge--women, .badge--kids, .badge--sport, .badge--classic, .badge--stage, .badge--art, .badge--special, .badge--tech) { background: hsl(var(--hue) var(--sat, 55%) 21%); color: hsl(var(--hue) var(--sat, 90%) 82%); }
+  [data-theme='system'] :is(.badge--new, .badge--premiere, .badge--women, .badge--kids, .badge--sport, .badge--classic, .badge--stage, .badge--art, .badge--special, .badge--tech, .badge--gcf) { background: hsl(var(--hue) var(--sat, 55%) 21%); color: hsl(var(--hue) var(--sat, 90%) 82%); }
 }
 .fav { flex: none; width: 44px; height: 44px; margin: -8px -8px 0 -10px; display: grid; place-items: center; border-radius: 12px; color: var(--muted); }
 .fav[aria-pressed='true'] { color: var(--accent); }
@@ -257,6 +259,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .times::-webkit-scrollbar { display: none; }
 .t { flex: none; min-width: 92px; white-space: nowrap; min-height: 56px; padding: 6px 8px; border-radius: 12px; background: var(--tile); display: grid; align-content: center; justify-items: center; text-align: center; font-weight: 600; font-size: 18px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .t small { font-size: 12px; font-weight: 500; }
+.t { min-width: 112px; }
 .t:focus-visible { outline-offset: -3px; }
 /* seans zapisany w Biletach */
 .t.t--mine { background: var(--mine); color: #fff; }
@@ -278,9 +281,29 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
 .results[data-layout='grid'] { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 12px; align-items: start; }
 .results[data-layout='calendar'] { display: block; }
+.results[data-layout='list'] { grid-template-columns: 1fr; }
+.seans-list { display: grid; grid-template-columns: 1fr; gap: 10px; width: 100%; }
+.seans-row { display: grid; grid-template-columns: minmax(0, 1fr) min(220px, 32%); width: 100%; min-height: 104px; overflow: hidden; border-radius: 16px; background: var(--card); }
+.seans-row__film { display: flex; align-items: center; min-width: 0; gap: 12px; padding: 10px; text-align: left; }
+.seans-row__poster { flex: none; width: 56px; height: 82px; border-radius: 9px; overflow: hidden; background: var(--tile); }
+.seans-row__body { min-width: 0; display: grid; gap: 3px; }
+.seans-row__title { font-size: 17px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.seans-row__body .meta { margin-top: 2px; }
+.seans-row__time { display: grid; align-content: center; justify-items: center; gap: 3px; margin: 8px; border-radius: 12px; background: var(--tile); text-align: center; font-variant-numeric: tabular-nums; }
+.seans-row__time b { font-size: 22px; line-height: 1.1; }
+.seans-row__time small { max-width: 134px; font-size: 11px; text-align: center; }
+.seans-row--mine { background: var(--mine-card); }
+.seans-row__time--mine { background: var(--mine); color: #fff; }
+.seans-row__time--mine small { color: #fff; }
 .tile .poster { width: 100%; height: auto; aspect-ratio: 2 / 3; border-radius: 14px; }
 .tile h3 { margin-top: 10px; font-size: 17px; }
 .tile .meta { margin-top: 3px; }
+.tile__cinema { min-width: 0; display: grid; gap: 6px; }
+.tile__cinema > small { color: var(--text); font-weight: 600; }
+.tile__times { display: flex; gap: 8px; margin: 0 -14px; padding: 0 14px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.tile__times::-webkit-scrollbar { display: none; }
+.tile__times .t { min-width: 86px; min-height: 52px; }
+.tile__more { min-height: 44px; margin-top: 2px; }
 .premiere__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 14px; }
 .premiere__foot b { font-weight: 600; }
 .premiere__foot .meta { margin: 0; }
@@ -432,6 +455,21 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .settings-data-details { display: grid; gap: 8px; font-size: 13px; color: var(--muted); }
 .settings-data-details b { color: var(--text); font-weight: 600; }
 .settings-data-details a { text-decoration: underline; text-underline-offset: 3px; }
+.label-cinema-filter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.label-cinema-filter .option { justify-content: center; min-height: 46px; padding: 8px; }
+.detail-section { margin-top: 28px; }
+.detail-section > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; }
+.detail-section > summary::-webkit-details-marker { display: none; }
+.detail-section > summary h2 { margin: 0; font-size: 22px; }
+.detail-section > summary::after { width: 9px; height: 9px; margin-right: 4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; content: ''; transform: translateY(-2px) rotate(45deg); transition: transform 0.2s; }
+.detail-section:not([open]) > summary::after { transform: translateY(2px) rotate(-45deg); }
+.detail-section > :not(summary) { margin-top: 12px; }
+.detail-section > .options { margin-top: 12px; }
+.score-source__link { display: inline-flex; align-items: center; gap: 8px; }
+.score-source__link svg { width: 18px; height: 18px; color: var(--muted); }
+.score-source-card { display: block; color: inherit; text-decoration: none; }
+.score-source-card__link { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 12px; color: var(--accent); font-size: 14px; font-weight: 600; }
+.score-source-card__link svg { width: 18px; height: 18px; }
 
 /* ───────── Kalendarz premier ───────── */
 .month { margin-top: 12px; }
@@ -451,6 +489,11 @@ button.month__day b, .month__day i { background: rgb(0 0 0 / 0.75); color: #fff;
 @media (max-width: 430px) {
   .ticket-view-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ticket-view-tools .option:last-child { grid-column: 1 / -1; }
+  .seans-row { grid-template-columns: minmax(0, 1fr) 112px; }
+  .seans-row__poster { width: 48px; height: 72px; }
+  .seans-row__film { gap: 8px; padding: 8px; }
+  .seans-row__title { font-size: 15px; }
+  .seans-row__time b { font-size: 18px; }
 }
 
 /* ───────── Menu dolne ───────── */

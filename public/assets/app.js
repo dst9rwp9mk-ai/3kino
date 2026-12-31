@@ -18,7 +18,7 @@ const S = {
   minRate: 0,
   favOnly: false,
   sort: store.get('sort', 'pop'),
-  layout: store.get('layout', 'list'),
+  layout: (store.get('layout', 'tiles') === 'list' ? 'tiles' : store.get('layout', 'tiles')),
   calendarMonth: store.get('repertoireMonth', ''),
   q: '',
   favs: new Set(store.get('favs', [])),
@@ -41,9 +41,10 @@ const TOD = { rano: [0, 12 * 60], popoludnie: [12 * 60, 17 * 60], wieczor: [17 *
 const TOD_LABEL = { rano: ['Rano', 'do 12'], popoludnie: ['Popołudnie', '12–17'], wieczor: ['Wieczór', '17–21'], noc: ['Noc', 'od 21'] };
 const SORT_LABEL = { pop: 'Najwięcej seansów', rate: 'Najwyżej oceniane', next: 'Najbliższy seans', new: 'Najnowsze premiery', az: 'Tytuł A–Z' };
 const LANG_LABEL = { napisy: 'Napisy', dubbing: 'Dubbing', PL: 'Film polski', lektor: 'Lektor', UA: 'Wersja ukraińska', oryginał: 'Wersja oryginalna' };
-const LANG_SHORT = { napisy: 'NAP', dubbing: 'DUB', PL: 'PL', lektor: 'LEK', UA: 'UA' };
+const LANG_SHORT = { napisy: 'Napisy', dubbing: 'Dubbing', PL: 'PL', lektor: 'Lektor', UA: 'UA' };
 const LAYOUTS = [
   ['list', 'Lista', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
+  ['tiles', 'Kafelki', 'M4 5h5v5H4zM4 14h5v5H4zM13 7h7M13 16h7'],
   ['grid', 'Plakaty', 'M4 5h5v5H4zM4 14h5v5H4zM13 7h7M13 16h7'],
   ['calendar', 'Kalendarz', 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M8 14h2M14 14h2M8 18h2M14 18h2'],
 ];
@@ -183,12 +184,17 @@ function showsByCinema(shows) {
 }
 
 const filmMeta = (f) => esc([f.year, f.duration && `${f.duration} min`, (f.genres || []).slice(0, 2).join(', '), f.age ? `${f.age}+` : null].filter(Boolean).join(', '));
-const rateLine = (f) => {
+const rateLine = (f, linked = false) => {
   const rates = [
     { key: 'fw', value: f.fw?.rate ? fmtRate(f.fw.rate) : null, name: 'Filmweb' },
     { key: 'mc', value: f.mc?.score || null, name: 'Metacritic' },
   ].filter(({ key, value }) => shown(key) && value);
-  return rates.length ? `<p class="rate">${rates.map(({ key, value, name }) => `<span class="rate__item">${sourceLogo(key)}${value} <small>${name}</small></span>`).join('')}</p>` : '';
+  return rates.length ? `<p class="rate">${rates.map(({ key, value, name }) => {
+    const content = `${sourceLogo(key)}${value} <small>${name}</small>`;
+    return linked && f[key]?.url
+      ? `<a class="rate__item" href="${esc(f[key].url)}" target="_blank" rel="noopener" aria-label="${name}: ${value} — otwórz stronę">${content} ${EXT}</a>`
+      : `<span class="rate__item">${content}</span>`;
+  }).join('')}</p>` : '';
 };
 
 const PER_CINEMA = 3; // tyle najbliższych godzin na kino pokazuje karta, gdy wybrane są wszystkie dni
@@ -221,6 +227,26 @@ const filmTile = ({ f, shows: list }, day) => {
     <span class="poster">${img(f.poster)}</span>
     <h3>${esc(f.title)}</h3>${rateLine(f)}<p class="meta">${showCount(list.length)}</p>${mine ? `<span class="badges">${mine}</span>` : ''}
   </button>`;
+};
+const screeningList = ({ f, shows: list }, day) => {
+  const mine = list.some((s) => isMine(f, s));
+  const cinemas = new Set(list.map((s) => s.c)).size;
+  const screenings = showCount(list.length);
+  const badges = statusBadge(f, day === 'all' ? list[0]?.t.slice(0, 10) : day) + tagBadges(f.tags || []).slice(0, 2).join('');
+  return `<article class="seans-row ${mine ? 'seans-row--mine' : ''}" data-id="${f.id}">
+    <button class="seans-row__film" data-open="${f.id}">
+      <span class="seans-row__poster">${img(f.poster)}</span>
+      <span class="seans-row__body">
+        <span class="seans-row__title">${esc(f.title)}</span>
+        <span class="meta">${esc(filmMeta(f))}</span>
+        ${badges ? `<span class="badges">${badges}</span>` : ''}
+      </span>
+    </button>
+    <button class="seans-row__time ${mine ? 'seans-row__time--mine' : ''}" data-open="${f.id}" aria-label="${esc(f.title)}: ${screenings} w ${cinemas} ${plural(cinemas, 'kinie', 'kinach', 'kinach')}">
+      <b>${nf.format(list.length)} ${plural(list.length, 'seans', 'seanse', 'seansów')}</b>
+      <small>${nf.format(cinemas)} ${plural(cinemas, 'kino', 'kina', 'kin')}</small>
+    </button>
+  </article>`;
 };
 const favBtn = (id) => `<button class="fav" data-fav="${id}" aria-pressed="${S.favs.has(id)}" aria-label="Dodaj do ulubionych" title="Chcę zobaczyć">${HEART}</button>`;
 
@@ -376,6 +402,9 @@ function renderResults() {
   const root = $('#results');
   root.dataset.layout = S.layout;
   if (S.layout === 'calendar') root.innerHTML = repertoireCalendar(day, list);
+  else if (S.layout === 'list') root.innerHTML = list.length
+    ? `<div class="seans-list">${list.map((x) => screeningList(x, day)).join('')}</div>`
+    : `<div class="empty"><h3>Nic tu nie gra</h3><p>Żaden seans nie pasuje do wybranych filtrów${day !== 'all' ? ' w tym dniu' : ''}.</p><button class="btn btn--p btn--wide" id="reset-all">Pokaż wszystko</button></div>`;
   else root.innerHTML = list.length
     ? list.map((x) => (S.layout === 'grid' ? filmTile(x, day) : filmCard(x, day))).join('')
     : `<div class="empty"><h3>Nic tu nie gra</h3><p>Żaden seans nie pasuje do wybranych filtrów${day !== 'all' ? ' w tym dniu' : ''}.</p><button class="btn btn--p btn--wide" id="reset-all">Pokaż wszystko</button></div>`;
@@ -447,7 +476,7 @@ function renderSettings() {
   const toggle = (key, label) => `<button class="switch" role="switch" data-toggle="${key}" aria-checked="${shown(key)}"><span>${label}</span><i></i></button>`;
   const group = (key, label, content, id = '') => `<details class="sec settings-group" data-settings-group="${key}" ${id ? `id="${id}"` : ''}${settingsCollapsed.has(key) ? '' : ' open'}><summary><h2>${label}</h2></summary><div class="settings-group__body"${key === 'data' ? ' id="settings-data"' : ''}>${content}</div></details>`;
   $('#view-ustawienia').innerHTML = `<h1>Ustawienia</h1>
-    ${group('data', 'Dane z kin', dataSettingsHtml())}
+    ${group('data', 'Dane z dnia', dataSettingsHtml())}
     ${group('appearance', 'Wygląd', `<div class="appearance-options">${modes.map(mode).join('')}</div>
       <div class="card switches">${toggle('glass', 'Szklane menu na dole')}${toggle('hero', 'Duże kafelki polecanych filmów')}</div>`)}
     ${group('accent', 'Kolor przycisków', accentHtml())}
@@ -455,7 +484,12 @@ function renderSettings() {
     ${group('logos', 'Logotypy', `<div class="card switches">${toggle('cinemaLogos', 'Pokazuj logotypy kin')}${toggle('fwLogo', 'Pokazuj logo Filmweb')}${toggle('mcLogo', 'Pokazuj logo Metacritic')}</div>`)}
     ${group('labels', 'Etykiety i seanse', `<div class="card switches">${toggle('labels', 'Pokazuj etykiety przy filmach')}</div>
       <p class="note">Wyłącz rodzaj, a jego seanse znikną z repertuaru.</p>
-      <div class="card switches">${LABELS.map(([kind, name, about]) => toggle(`label:${kind}`, `<span class="badge badge--${kind}">${name}</span><small>${about}</small>`)).join('')}</div>`, 'labels')}`;
+      <div class="label-cinema-filter" role="group" aria-label="Etykiety kina">
+        <button class="option" data-label-cinema="all" aria-pressed="true">Wszystkie</button>
+        <button class="option" data-label-cinema="helios" aria-pressed="false">Helios</button>
+        <button class="option" data-label-cinema="gcf" aria-pressed="false">GCF</button>
+      </div>
+      <div class="card switches">${LABELS.map(([kind, name, about, , cinema]) => `<div class="label-setting" data-label-cinema-row="${cinema || 'other'}">${toggle(`label:${kind}`, `<span class="badge badge--${kind}">${name}</span><small>${about}</small>`)}</div>`).join('')}</div>`, 'labels')}`;
 }
 const applyGlass = () => document.documentElement.toggleAttribute('data-glass', shown('glass'));
 function setTheme(theme) {
@@ -482,7 +516,8 @@ function dataStatus() {
   const ageH = (new Date(`${NOW}:00Z`) - new Date(`${g}:00Z`)) / 36e5;
   const failed = SYNC === 'error' ? ' · <span class="stale">nie udało się odświeżyć, zostają poprzednie dane</span>' : '';
   const stale = ageH > 36 ? ` · <span class="stale">dane mogą być nieaktualne (ostatnie odświeżenie ${Math.round(ageH / 24)} dni temu)</span>` : '';
-  return `Dane z <b>${esc(dayShort(g.slice(0, 10)))}, ${g.slice(11)}</b>${failed}${stale}`;
+  const date = new Date(`${g.slice(0, 10)}T${g.slice(11, 16)}:00`).toLocaleString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return `Dane z dnia <b>${esc(date)}</b>${failed}${stale}`;
 }
 // kina, dla których ostatnie pobranie nie przyniosło nowych seansów
 function sourceStatus({ name, status, reason, at }) {
@@ -490,12 +525,12 @@ function sourceStatus({ name, status, reason, at }) {
   if (status === 'new') return '';
   const why = reason === 'error' ? 'nie udało się pobrać repertuaru' : 'kino nie podało nowego repertuaru';
   if (status === 'empty') return `<span class="stale">${esc(name)}: ${why}, a poprzedniego już nie ma</span>`;
-  return `<span class="stale">${esc(name)}: ${why}, zostaje poprzedni (${esc(dayShort(at.slice(0, 10)))}, ${at.slice(11)})</span>`;
+  const date = new Date(`${at.slice(0, 10)}T${at.slice(11, 16)}:00`).toLocaleString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return `<span class="stale">${esc(name)}: ${why}, zostaje poprzedni (${esc(date)})</span>`;
 }
 function dataSettingsHtml() {
   const st = DATA.stats;
-  return `<button class="btn btn--wide" id="sync" ${SYNC === 'syncing' ? 'disabled' : ''}>${SYNC === 'syncing' ? 'Pobieram dane z kin…' : 'Odśwież dane z kin'}</button>
-    <div class="settings-data-details">
+  return `<div class="settings-data-details">
     <p class="note" role="status">${dataStatus()}</p>
     ${(DATA.sources || []).map(sourceStatus).join('')}
     <span><b>${st.films}</b> tytułów · <b>${nf.format(st.screenings)}</b> seansów · oceny Filmweb dla <b>${st.filmweb.matched}</b>, Metacritic dla <b>${st.metacritic?.matched || 0}</b> pozycji</span>
@@ -534,10 +569,17 @@ function scoresHtml(f) {
   const sources = [['fw', 'Filmweb', filmwebHtml], ['mc', 'Metacritic', metacriticHtml]].filter(([key]) => shown(key));
   const found = sources.some(([key]) => f[key]);
   if (!sources.length || (!found && f.kind === 'wydarzenie')) return '';
-  if (!found && sources.length > 1) return `<section class="sec"><h2>Oceny</h2><p class="note score-not-found"><span>${sourceLogo('fw')}Filmweb</span><span>${sourceLogo('mc')}Metacritic</span> — nie znaleziono tego tytułu.</p></section>`;
+  if (!found && sources.length > 1) return `<details class="sec detail-section" open><summary><h2>Oceny</h2></summary><p class="note score-not-found"><span>${sourceLogo('fw')}Filmweb</span><span>${sourceLogo('mc')}Metacritic</span> — nie znaleziono tego tytułu.</p></details>`;
   const tabs = sources.map(([key, name], i) => `<button class="option" data-rates="${i}" aria-pressed="${!i}">${sourceLogo(key)}${name}</button>`).join('');
-  return `<section class="sec"><h2>Oceny</h2>${sources.length > 1 ? `<div class="options">${tabs}</div>` : ''}
-    <div class="rates" id="rates">${sources.map(([key, name, html]) => `<div class="card"><h3 class="score-source">${sourceLogo(key)}${name}</h3>${html(f[key])}</div>`).join('')}</div></section>`;
+  return `<details class="sec detail-section" open><summary><h2>Oceny</h2></summary>${sources.length > 1 ? `<div class="options">${tabs}</div>` : ''}
+    <div class="rates" id="rates">${sources.map(([key, name, html]) => {
+      const url = f[key]?.url;
+      const heading = `${sourceLogo(key)}<span>${name}</span>`;
+      const content = `<h3 class="score-source">${heading}</h3>${html(f[key])}`;
+      return url
+        ? `<a class="card score-source-card" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(name)} — otwórz stronę z ocenami">${content}<span class="score-source-card__link">Otwórz ${esc(name)} ${EXT}</span></a>`
+        : `<div class="card">${content}</div>`;
+    }).join('')}</div></details>`;
 }
 const showRates = (i) => $('#rates').scrollTo({ left: $('#rates').children[i].offsetLeft, behavior: reduced ? 'auto' : 'smooth' });
 function markRates() {
@@ -573,25 +615,20 @@ function sheetHtml(f) {
     run.push(['W planie', showCount(f.sc.length), `${cinemas} ${plural(cinemas, 'kino', 'kina', 'kin')}`]);
   }
   const people = [['Reżyseria', f.directors], ['Obsada', f.cast], ['Wersje', langs]].filter(([, v]) => v?.length);
-  const links = [
-    ...(shown('fw') && f.fw?.url ? [[f.fw.url, 'Filmweb', 'fw']] : []),
-    ...(shown('mc') && f.mc?.url ? [[f.mc.url, 'Metacritic', 'mc']] : []),
-  ];
   return `<button class="close" data-close aria-label="Zamknij">${CLOSE}</button>
   <div class="sheet__scroll">
     <div class="sheet__hero" id="sheet-hero">${img(f.backdrop, '', true)}</div>
     <div class="sheet__main">
       <div class="film"><div class="poster">${img(f.poster, `Plakat: ${f.title}`, true)}</div>
-        <div class="film__body"><h2 class="sheet__title">${esc(f.title)}</h2>${f.originalTitle ? `<p class="meta">${esc(f.originalTitle)}</p>` : ''}<p class="meta">${esc(facts.join(', '))}</p>${rateLine(f)}</div></div>
+        <div class="film__body"><h2 class="sheet__title">${esc(f.title)}</h2>${f.originalTitle ? `<p class="meta">${esc(f.originalTitle)}</p>` : ''}<p class="meta">${esc(facts.join(', '))}</p>${rateLine(f, true)}</div></div>
       ${badges ? `<div class="badges">${badges}</div>` : ''}
       <div class="actions">${f.trailer ? `<button class="btn btn--p" data-trailer-play="${esc(f.trailer)}">Zwiastun</button>` : ''}${byId.get(f.id)?.sc ? `<button class="btn" data-fav="${f.id}" aria-pressed="${S.favs.has(f.id)}">${HEART}<span>${S.favs.has(f.id) ? 'Na mojej liście' : 'Chcę zobaczyć'}</span></button>` : ''}</div>
       <section class="sec"><h2>Seanse</h2>${hasShows ? `<div class="days" id="sched-days" role="tablist" aria-label="Dzień">${daysHtml(sheetDay, { all: false, source: [f] })}</div><div class="sched" id="sched-list">${scheduleHtml(f)}</div><div class="schedule-actions"><button class="btn" id="cal-open">${CALENDAR}<span>Dodaj do kalendarza</span></button><button class="btn" id="ticket-open">${TICKET_ICON}<span>Dodaj do Biletów</span></button></div>` : '<p class="note">Seanse nie są jeszcze w sprzedaży. Repertuar pojawi się bliżej premiery.</p>'}</section>
-      ${f.plot || desc ? `<section class="sec"><h2>O filmie</h2>${f.plot ? `<p>${esc(f.plot)}</p>` : ''}${desc ? `<p class="desc" id="desc">${esc(desc)}</p><button class="btn btn--wide" id="desc-more">Rozwiń opis kina</button>` : ''}</section>` : ''}
+      ${f.plot || desc ? `<details class="sec detail-section" open><summary><h2>O filmie</h2></summary>${f.plot ? `<p>${esc(f.plot)}</p>` : ''}${desc ? `<p class="desc" id="desc">${esc(desc)}</p><button class="btn btn--wide" id="desc-more">Rozwiń szczegóły filmu</button>` : ''}</details>` : ''}
       ${f.parts ? `<section class="sec"><h2>W programie</h2><p>${esc(f.parts.join(', '))}</p></section>` : ''}
-      ${people.length ? `<section class="sec"><h2>Twórcy i wersje</h2><dl class="card people">${people.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v.join(', '))}</dd>`).join('')}</dl></section>` : ''}
+      ${people.length ? `<details class="sec detail-section" open><summary><h2>Twórcy i wersje</h2></summary><dl class="card people">${people.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v.join(', '))}</dd>`).join('')}</dl></details>` : ''}
       ${scoresHtml(f)}
-      ${run.length ? `<section class="sec"><h2>W kinach</h2><div class="card facts">${run.map(([a, b, c]) => `<div><span>${a}</span><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join('')}</div></section>` : ''}
-      ${links.length ? `<section class="sec"><h2>Więcej</h2><div class="source-links">${links.map(([url, label, key]) => `<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(label)} — otwórz stronę">${sourceLogo(key, 'source-logo--link')}<span>${esc(label)}</span>${EXT}</a>`).join('')}</div></section>` : ''}
+      ${run.length ? `<details class="sec detail-section" open><summary><h2>W kinach</h2></summary><div class="card facts">${run.map(([a, b, c]) => `<div><span>${a}</span><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join('')}</div></details>` : ''}
     </div>
   </div>`;
 }
@@ -809,9 +846,16 @@ function bind() {
     }
   }, true);
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-view],[data-day],[data-repertoire-month],[data-cinema],[data-f],[data-open],[data-fav],[data-close],[data-trailer-play],[data-rates],[data-cal],#sync,#cal-open,#ticket-open,#ticket-save,#cal-close,#layout,#filters-open,#filters-show,#clear-filters,#reset-all,#desc-more,#filters-close,#watched-toggle,#ticket-stats-toggle,[data-mode],[data-toggle],[data-accent],[data-ticket],[data-ticket-view],[data-ticket-month],[data-ticket-day],[data-watched],[data-drop],[data-prem],[data-prem-mode]');
+    const t = e.target.closest('[data-view],[data-day],[data-repertoire-month],[data-cinema],[data-f],[data-open],[data-fav],[data-close],[data-trailer-play],[data-rates],[data-cal],#sync,#cal-open,#ticket-open,#ticket-save,#cal-close,#layout,#filters-open,#filters-show,#clear-filters,#reset-all,#desc-more,#filters-close,#watched-toggle,#ticket-stats-toggle,[data-mode],[data-toggle],[data-accent],[data-ticket],[data-ticket-view],[data-ticket-month],[data-ticket-day],[data-watched],[data-drop],[data-prem],[data-prem-mode],[data-label-cinema]');
     if (!t) return;
     const d = t.dataset;
+    if (d.labelCinema) {
+      for (const b of $$('[data-label-cinema]')) b.setAttribute('aria-pressed', b === t);
+      for (const row of $$('.label-setting')) {
+        row.hidden = d.labelCinema !== 'all' && row.dataset.labelCinemaRow !== d.labelCinema;
+      }
+      return;
+    }
     if (d.mode) return setTheme(d.mode);
     if (d.toggle) return toggleSetting(t);
     if (d.accent !== undefined) return setAccent(d.accent === '' ? null : +d.accent);
@@ -875,7 +919,7 @@ function bind() {
     if (d.trailerPlay) return playTrailer(d.trailerPlay);
     if (t.id === 'desc-more') {
       const open = $('#desc').classList.toggle('is-open');
-      t.textContent = open ? 'Zwiń' : 'Rozwiń opis kina';
+      t.textContent = open ? 'Zwiń szczegóły filmu' : 'Rozwiń szczegóły filmu';
       return;
     }
     if (d.fav) {
