@@ -17,6 +17,7 @@ const S = {
   kind: 'all',
   minRate: 0,
   favOnly: false,
+  ticketToday: false,
   sort: store.get('sort', 'pop'),
   layout: (store.get('layout', 'tiles') === 'list' ? 'tiles' : store.get('layout', 'tiles')),
   calendarMonth: store.get('repertoireMonth', ''),
@@ -106,7 +107,6 @@ function screeningPass(s, day, ignoreCinema = false) {
 function filmPass(f) {
   if (S.kind !== 'all' && f.kind !== S.kind) return false;
   if (S.favOnly && !S.favs.has(f.id)) return false;
-  if (S.minRate > 0 && !(f.fw?.rate >= S.minRate)) return false;
   if (S.genres.size && !(f.genres || []).some((g) => S.genres.has(g))) return false;
   if (S.q && !norm(S.q).split(/\s+/).every((w) => f._q.includes(w))) return false;
   return true;
@@ -117,7 +117,11 @@ function visible(day = activeDay(), ignoreCinema = false) {
   const out = [];
   for (const f of FILMS) {
     if (!filmPass(f)) continue;
-    const shows = f.sc.filter((s) => screeningPass(s, day, ignoreCinema) && !isHidden(s));
+    const shows = f.sc.filter((s) =>
+      screeningPass(s, day, ignoreCinema) &&
+      !isHidden(s) &&
+      (!S.ticketToday || (s.t.startsWith(TODAY) && isMine(f, s)))
+    );
     if (shows.length) out.push({ f, shows });
   }
   const cmp = {
@@ -137,7 +141,7 @@ function hiddenNotice(day) {
   const names = LABELS.filter(([kind]) => kinds.has(kind)).map(([, name]) => name);
   return `<button class="notice" data-view="ustawienia" data-to="labels"><span>Ukryte: ${showCount(off.length)}<small>${esc(names.join(', '))}</small></span><b>Zmień</b></button>`;
 }
-const filterCount = () => S.fmt.size + S.lang.size + S.tod.size + S.genres.size + (S.kind !== 'all') + (S.minRate > 0) + S.favOnly;
+const filterCount = () => S.fmt.size + S.lang.size + S.tod.size + S.genres.size + (S.kind !== 'all') + S.favOnly + S.ticketToday;
 
 /* ───────── Klocki HTML ───────── */
 const fmtRate = (r) => r.toFixed(1).replace('.', ',');
@@ -223,6 +227,19 @@ function filmCard({ f, shows: list }, day) {
 }
 const filmTile = ({ f, shows: list }, day) => {
   const mine = mineBadge(f, list, day === 'all');
+  if (mine) {
+    return `<article class="tile tile--mine" data-id="${f.id}">
+      <button class="tile__top" data-open="${f.id}">
+        <span class="poster">${img(f.poster)}</span>
+        <span class="tile__top-body">
+          <h3>${esc(f.title)}</h3>
+          ${rateLine(f)}
+          <span class="meta">${showCount(list.length)}</span>
+        </span>
+      </button>
+      <div class="tile__bottom"><span class="badges">${mine}</span></div>
+    </article>`;
+  }
   return `<button class="tile ${mine ? 'tile--mine' : ''}" data-open="${f.id}">
     <span class="poster">${img(f.poster)}</span>
     <h3>${esc(f.title)}</h3>${rateLine(f)}<p class="meta">${showCount(list.length)}</p>${mine ? `<span class="badges">${mine}</span>` : ''}
@@ -283,7 +300,7 @@ function cinemaIcon(id) {
 /** Małe kafelki kin w przyklejonym pasku. */
 function miniCinemasHtml() {
   const mini = (id, short, label, on) => `<button class="mini" data-cinema="${id}" aria-pressed="${on}" aria-label="${esc(label)}">${cinemaIcon(id)}<span>${esc(short)}</span></button>`;
-  return mini('all', 'Razem', 'Wszystkie kina', !S.cinemas.size) + DATA.cinemas.map((c) => mini(c.id, shortCinema(c.id).split(' ')[0], shortCinema(c.id), S.cinemas.has(c.id))).join('');
+  return mini('all', 'Kina', 'Wszystkie kina', !S.cinemas.size) + DATA.cinemas.map((c) => mini(c.id, shortCinema(c.id).split(' ')[0], shortCinema(c.id), S.cinemas.has(c.id))).join('');
 }
 /** Po zmianie dnia, kina albo hasła z przyklejonego paska pokazujemy początek nowej listy. */
 function toResults() {
@@ -303,8 +320,14 @@ function cinemaTilesHtml(day) {
 }
 const isOn = (key, v) => (S[key] instanceof Set ? S[key].has(v) : String(S[key]) === v);
 function filtersHtml() {
+  const heart = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>';
+  const ticket = TICKET_ICON;
+  const top = `<details class="fgroup fgroup--top" open><summary><h3>Moja lista i bilety</h3></summary><div class="options options--top">
+    <button class="option filter-option" data-f="favOnly" data-v="true" aria-pressed="${S.favOnly}">${heart}<span>Ulubione<small>${titles(S.favs.size)}</small></span></button>
+    <button class="option filter-option" data-f="ticketToday" data-v="true" aria-pressed="${S.ticketToday}">${ticket}<span>Bilet na dziś<small>Kupione seanse</small></span></button>
+  </div></details>`;
   const group = (title, key, items) =>
-    `<section class="fgroup"><h3>${title}</h3><div class="options">${items.map(([v, label, sub]) => `<button class="option" data-f="${key}" data-v="${esc(v)}" aria-pressed="${isOn(key, v)}"><span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`).join('')}</div></section>`;
+    `<details class="fgroup" open><summary><h3>${title}</h3></summary><div class="options">${items.map(([v, label, sub, icon = '']) => `<button class="option filter-option" data-f="${key}" data-v="${esc(v)}" aria-pressed="${isOn(key, v)}">${icon}<span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`).join('')}</div></details>`;
   const has = { fmt: new Set(), lang: new Set() };
   const genreCount = {};
   for (const f of FILMS) {
@@ -316,13 +339,19 @@ function filtersHtml() {
     for (const g of f.genres || []) genreCount[g] = (genreCount[g] || 0) + 1;
   }
   const genres = Object.entries(genreCount).sort((a, b) => b[1] - a[1]).slice(0, 22);
+  const icon = (body, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+  const todIcons = {
+    rano: icon('<path d="M4 17h16M7 17a5 5 0 0 1 10 0M12 4v4M5.5 8.5l2 2M18.5 8.5l-2 2"/>'),
+    popoludnie: icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
+    wieczor: icon('<path d="M4 17h16M6 17a6 6 0 0 1 12 0M12 7v3M8 9l2 2M16 9l-2 2"/>'),
+    noc: icon('<path d="M20 15a8 8 0 0 1-11-11 8.5 8.5 0 1 0 11 11z"/>'),
+  };
   return [
-    group('Pora dnia', 'tod', Object.entries(TOD_LABEL).map(([k, [label, sub]]) => [k, label, sub])),
+    top,
+    group('Pora dnia', 'tod', Object.entries(TOD_LABEL).map(([k, [label, sub]]) => [k, label, sub, todIcons[k]])),
     group('Wersja językowa', 'lang', ['napisy', 'dubbing', 'PL', 'lektor', 'UA'].filter((x) => has.lang.has(x)).map((x) => [x, LANG_LABEL[x]])),
     group('Format i sala', 'fmt', ['2D', '3D', 'IMAX', 'Dream', 'Atmos'].filter((x) => has.fmt.has(x)).map((x) => [x, x])),
-    shown('fw') ? group('Ocena Filmweb', 'minRate', [['0', 'Dowolna'], ['6', 'Od 6'], ['7', 'Od 7'], ['8', 'Od 8']]) : '',
     group('Rodzaj', 'kind', [['all', 'Wszystko'], ['film', 'Filmy'], ['wydarzenie', 'Opera, balet, koncerty']]),
-    group('Moja lista', 'favOnly', [['true', 'Tylko ulubione', titles(S.favs.size)]]),
     group('Gatunek', 'genres', genres.map(([g, n]) => [g, g, titles(n)])),
   ].join('');
 }
@@ -361,15 +390,11 @@ function repertoireCalendar(day, list) {
     const today = date === TODAY ? ' is-today' : '';
     const start = date === first ? ` style="grid-column-start:${((wd + 6) % 7) + 1}"` : '';
     const covers = films.length ? `<span class="ticket-calendar__covers">${films.slice(0, 3).map(({ f }) => img(f.poster)).join('')}</span>` : '';
-    const label = `${esc(dayLong(date))}, ${showCount(count)}`;
-    if (count || date === day) {
-      cells.push(`<button class="month__day${today}" data-day="${date}" aria-pressed="${date === day}" ${count ? '' : 'disabled'} aria-label="${label}"${start}>${covers}<b>${number}</b>${count ? `<i>${nf.format(count)}</i>` : ''}</button>`);
-    } else {
-      cells.push(`<span class="month__day${today}"${start}><b>${number}</b></span>`);
-    }
+    const label = count ? `${esc(dayLong(date))}, ${showCount(count)}` : `${esc(dayLong(date))}, obecnie brak seansów`;
+    cells.push(`<button class="month__day${today}" data-day="${date}" aria-pressed="${date === day}" aria-label="${label}"${start}>${covers}<b>${number}</b>${count ? `<i>${nf.format(count)}</i>` : ''}</button>`);
   }
   const arrow = (target, label, path) => `<button class="btn" ${target ? `data-repertoire-month="${target}"` : 'disabled'} aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
-  const empty = `<div class="empty"><h3>Nic tu nie gra</h3><p>Żaden seans nie pasuje do wybranych filtrów${day !== 'all' ? ' w tym dniu' : ''}.</p><button class="btn btn--p btn--wide" id="reset-all">Pokaż wszystko</button></div>`;
+  const empty = `<div class="empty"><h3>${day !== 'all' ? 'Brak seansów tego dnia' : 'Nic tu nie gra'}</h3><p>${day !== 'all' ? 'Obecnie nie ma informacji o seansach na ten dzień. Repertuar może być uzupełniany w kolejnych dniach.' : 'Żaden seans nie pasuje do wybranych filtrów.'}</p><button class="btn btn--p btn--wide" id="reset-all">Pokaż wszystko</button></div>`;
   const selected = day !== 'all'
     ? `<section class="sec repertoire-calendar__selected"><h2>${esc(dayLong(day))}</h2>${list.length ? `<div class="results">${list.map((film) => filmCard(film, day)).join('')}</div>` : empty}</section>`
     : list.length ? '' : `<section class="sec repertoire-calendar__selected">${empty}</section>`;
@@ -396,7 +421,7 @@ function renderResults() {
   $('#layout').setAttribute('aria-label', `Układ: ${layout[1]}`);
   $('#filters-n').hidden = !n;
   $('#filters-n').textContent = n;
-  $('#filters-show').textContent = list.length ? `Pokaż ${titles(list.length)}` : 'Brak pasujących tytułów';
+  $('#filters-show').textContent = list.length ? `Pokaż ${showCount(total)}` : 'Brak pasujących seansów';
   renderHero(S.q || n || !shown('hero') ? [] : list);
   $('#summary').innerHTML = `<h2>${S.q ? `Wyniki dla „${esc(S.q)}”` : day === 'all' ? 'Wszystkie dni' : esc(dayLong(day))}</h2><p>${titles(list.length)}, ${showCount(total)}${S.q ? ' we wszystkich dniach' : ''}</p>${hiddenNotice(day)}`;
   const root = $('#results');
@@ -475,7 +500,7 @@ function renderSettings() {
   const mode = ([value, label, description, icon]) => `<button class="option appearance-option" data-mode="${value}" aria-pressed="${value === theme}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span><b>${label}</b><small>${description}</small></span></button>`;
   const toggle = (key, label) => `<button class="switch" role="switch" data-toggle="${key}" aria-checked="${shown(key)}"><span>${label}</span><i></i></button>`;
   const group = (key, label, content, id = '') => `<details class="sec settings-group" data-settings-group="${key}" ${id ? `id="${id}"` : ''}${settingsCollapsed.has(key) ? '' : ' open'}><summary><h2>${label}</h2></summary><div class="settings-group__body"${key === 'data' ? ' id="settings-data"' : ''}>${content}</div></details>`;
-  $('#view-ustawienia').innerHTML = `<h1>Ustawienia</h1>
+  $('#settings-in').innerHTML = `
     ${group('data', 'Dane z dnia', dataSettingsHtml())}
     ${group('appearance', 'Wygląd', `<div class="appearance-options">${modes.map(mode).join('')}</div>
       <div class="card switches">${toggle('glass', 'Szklane menu na dole')}${toggle('hero', 'Duże kafelki polecanych filmów')}</div>`)}
@@ -492,12 +517,22 @@ function renderSettings() {
       <div class="card switches">${LABELS.map(([kind, name, about, , cinema]) => `<div class="label-setting" data-label-cinema-row="${cinema || 'other'}">${toggle(`label:${kind}`, `<span class="badge badge--${kind}">${name}</span><small>${about}</small>`)}</div>`).join('')}</div>`, 'labels')}`;
 }
 const applyGlass = () => document.documentElement.toggleAttribute('data-glass', shown('glass'));
+function refreshRepertoirePreview() {
+  if (S.view === 'repertuar') {
+    rerender();
+  } else if (S.view === 'premiery') {
+    renderPremieres();
+  } else if (S.view === 'bilety') {
+    renderTickets();
+  }
+}
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   try {
     localStorage.setItem('trojkino:theme', theme); // bez JSON-a: czyta to też skrypt w index.html
   } catch {}
   for (const b of $$('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === theme);
+  refreshRepertoirePreview();
 }
 function toggleSetting(btn) {
   const key = btn.dataset.toggle;
@@ -508,6 +543,7 @@ function toggleSetting(btn) {
   // filtr i sortowanie nie mogą działać według ocen, których nie widać
   if (!shown('fw')) S.minRate = 0;
   if (!shown('fw') && !shown('mc') && S.sort === 'rate') store.set('sort', (S.sort = 'pop'));
+  refreshRepertoirePreview();
 }
 
 /* ───────── Stan danych w Ustawieniach ───────── */
@@ -573,12 +609,9 @@ function scoresHtml(f) {
   const tabs = sources.map(([key, name], i) => `<button class="option" data-rates="${i}" aria-pressed="${!i}">${sourceLogo(key)}${name}</button>`).join('');
   return `<details class="sec detail-section" open><summary><h2>Oceny</h2></summary>${sources.length > 1 ? `<div class="options">${tabs}</div>` : ''}
     <div class="rates" id="rates">${sources.map(([key, name, html]) => {
-      const url = f[key]?.url;
       const heading = `${sourceLogo(key)}<span>${name}</span>`;
       const content = `<h3 class="score-source">${heading}</h3>${html(f[key])}`;
-      return url
-        ? `<a class="card score-source-card" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(name)} — otwórz stronę z ocenami">${content}<span class="score-source-card__link">Otwórz ${esc(name)} ${EXT}</span></a>`
-        : `<div class="card">${content}</div>`;
+      return `<div class="card">${content}</div>`;
     }).join('')}</div></details>`;
 }
 const showRates = (i) => $('#rates').scrollTo({ left: $('#rates').children[i].offsetLeft, behavior: reduced ? 'auto' : 'smooth' });
@@ -615,7 +648,7 @@ function sheetHtml(f) {
     run.push(['W planie', showCount(f.sc.length), `${cinemas} ${plural(cinemas, 'kino', 'kina', 'kin')}`]);
   }
   const people = [['Reżyseria', f.directors], ['Obsada', f.cast], ['Wersje', langs]].filter(([, v]) => v?.length);
-  return `<button class="close" data-close aria-label="Zamknij">${CLOSE}</button>
+  return `<button class="panel__close sheet__close" data-close aria-label="Zamknij">${CLOSE}</button>
   <div class="sheet__scroll">
     <div class="sheet__hero" id="sheet-hero">${img(f.backdrop, '', true)}</div>
     <div class="sheet__main">
@@ -696,13 +729,12 @@ const endTime = (t) => {
 };
 function buildIcsUrl(f, cId, t) {
   const cinema = CIN[cId] || {};
-  const show = f.sc?.find((s) => s.t === t && s.c === cId);
+  const place = shortCinema(cId);
   const startDt = new Date(`${t}:00`);
   const endDt = new Date(startDt.getTime() + (f.duration || DEFAULT_MINUTES) * 60000);
   const fmt = (dt) => dt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
   const icsEsc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
-  const loc = [cinema.name, cinema.address || cinema.place, cinema.city].filter(Boolean).join(', ');
-  const desc = [show?.url ? `Bilety: ${show.url}` : '', f.plot || ''].filter(Boolean).join('\n\n');
+  const loc = place;
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -712,9 +744,8 @@ function buildIcsUrl(f, cId, t) {
     `DTSTAMP:${fmt(new Date())}`,
     `DTSTART:${fmt(startDt)}`,
     `DTEND:${fmt(endDt)}`,
-    `SUMMARY:${icsEsc(`${f.title} (${shortCinema(cId)})`)}`,
+    `SUMMARY:${icsEsc(`${f.title} | ${t.slice(11)} | ${loc}`)}`,
     loc ? `LOCATION:${icsEsc(loc)}` : '',
-    desc ? `DESCRIPTION:${icsEsc(desc)}` : '',
     'END:VEVENT',
     'END:VCALENDAR',
   ].filter(Boolean);
@@ -722,9 +753,10 @@ function buildIcsUrl(f, cId, t) {
 }
 function renderCalendar() {
   const f = sheetFilm;
-  $('#cal-film').textContent = `${f.title}. Wybierz dzień i godzinę seansu.${f.duration ? '' : ' Kino nie podaje czasu trwania, więc koniec jest szacowany.'}`;
+  $('#calendar-film').innerHTML = `<div class="poster">${img(f.poster, `Plakat: ${f.title}`, true)}</div>
+    <div class="calendar-film__body"><h3>${esc(f.title)}</h3>${f.originalTitle ? `<p class="meta">${esc(f.originalTitle)}</p>` : ''}<p class="meta">${esc([f.year, f.duration && `${f.duration} min`, ...(f.genres || []).slice(0, 2)].filter(Boolean).join(', '))}</p></div>`;
   $('#cal-list').innerHTML = showsByCinema(f.sc.filter((s) => s.t.startsWith(CAL.day)))
-    .map(([c, items]) => `<div class="card"><h4>${esc(CIN[c].name)}<small>${esc(CIN[c].address || CIN[c].city)}</small></h4><div class="times">${items
+    .map(([c, items]) => `<div class="card"><h4 class="sched__cinema">${cinemaIcon(c)}<span>${esc(CIN[c].name)}<small>${esc(CIN[c].address || CIN[c].city)}</small></span></h4><div class="times">${items
       .map((s) => `<button class="t" data-cal="${s.t}" data-c="${s.c}" aria-pressed="false">${s.t.slice(11)}<small>do ${endTime(s.t)}</small></button>`)
       .join('')}</div></div>`)
     .join('');
@@ -741,9 +773,10 @@ function renderCalendarPick() {
   const key = ticketKey(f.id, CAL.c, CAL.t);
   const alreadyAdded = hasTicket(key);
   const details = esc(`${shortCinema(CAL.c)}, ${dayShort(CAL.day)}, ${CAL.t.slice(11)}–${endTime(CAL.t)}`);
+  const cinemaLogo = cinemaIcon(CAL.c);
   $('#cal-foot').innerHTML = CAL.mode === 'ticket'
-    ? `<button class="btn btn--p btn--wide" id="ticket-save" ${alreadyAdded ? 'disabled' : ''}><span>${alreadyAdded ? 'Już w Biletach' : 'Dodaj do Biletów'}<small>${details}</small></span></button><p class="note" id="cal-saved" role="status">${alreadyAdded ? 'Ten seans jest już w Biletach.' : 'Seans zostanie dodany tylko do zakładki Bilety.'}</p>`
-    : `<a class="btn btn--p btn--wide" data-ticket download="${esc(f.id)}.ics" href="${buildIcsUrl(f, CAL.c, CAL.t)}"><span>Dodaj do kalendarza<small>${details}</small></span></a><p class="note" id="cal-saved" role="status">${alreadyAdded ? 'Ten seans jest już w Biletach.' : 'Seans zapisze się też w Biletach.'}</p>`;
+    ? `<div class="calendar-selection">${cinemaLogo}<span>${details}</span></div><button class="btn btn--p btn--wide" id="ticket-save" ${alreadyAdded ? 'disabled' : ''}><span>${alreadyAdded ? 'Już w Biletach' : 'Dodaj do Biletów'}</span></button><p class="note" id="cal-saved" role="status">${alreadyAdded ? 'Ten seans jest już w Biletach.' : 'Seans zostanie dodany tylko do zakładki Bilety.'}</p>`
+    : `<div class="calendar-selection">${cinemaLogo}<span>${details}</span></div><a class="btn btn--p btn--wide" data-ticket download="${esc(f.id)}.ics" href="${buildIcsUrl(f, CAL.c, CAL.t)}"><span>Dodaj do kalendarza</span></a><p class="note" id="cal-saved" role="status">${alreadyAdded ? 'Ten seans jest już w Biletach.' : 'Seans zapisze się też w Biletach.'}</p>`;
 }
 /** Przeglądarka otwiera plik kalendarza, a my zapisujemy seans w Biletach i zaznaczamy go pod kartą filmu. */
 function saveTicket() {
@@ -775,6 +808,10 @@ function openCalendar(mode) {
 /* ───────── Widoki i nawigacja ───────── */
 const RENDER = { repertuar: () => (renderControls(), renderResults()), premiery: renderPremieres, bilety: renderTickets, ustawienia: renderSettings };
 function setView(v) {
+  if (v === 'ustawienia') {
+    openSettings();
+    v = 'repertuar';
+  }
   if (!RENDER[v]) v = 'repertuar';
   S.view = v;
   for (const b of $$('.tab[data-view]')) b.dataset.view === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
@@ -791,6 +828,12 @@ function openFilters() {
   if (S.view !== 'repertuar') setView('repertuar');
   $('#filters-in').innerHTML = filtersHtml();
   $('#filters').showModal();
+}
+
+function openSettings() {
+  renderSettings();
+  $('#settings-in').scrollTop = 0;
+  $('#settings').showModal();
   $('#filters-in').scrollTop = 0;
 }
 
@@ -802,6 +845,7 @@ function resetFilters(all = false) {
   S.kind = 'all';
   S.minRate = 0;
   S.favOnly = false;
+  S.ticketToday = false;
   if (all) {
     S.cinemas.clear();
     store.set('cinemas', []);
@@ -812,6 +856,19 @@ function resetFilters(all = false) {
 
 /* ───────── Zdarzenia ───────── */
 function bind() {
+  let stuckFrame = 0;
+  const updateStuckBar = () => {
+    const bar = $('#bar');
+    if (!bar) return;
+    const safeTop = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-t')) || 0;
+    bar.classList.toggle('is-stuck', bar.getBoundingClientRect().top <= safeTop + 1);
+  };
+  addEventListener('scroll', () => {
+    cancelAnimationFrame(stuckFrame);
+    stuckFrame = requestAnimationFrame(updateStuckBar);
+  }, { passive: true });
+  addEventListener('resize', updateStuckBar);
+  updateStuckBar();
   document.addEventListener('toggle', (e) => {
     const group = e.target;
     if (!(group instanceof HTMLDetailsElement) || !group.dataset.settingsGroup) return;
@@ -846,7 +903,7 @@ function bind() {
     }
   }, true);
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-view],[data-day],[data-repertoire-month],[data-cinema],[data-f],[data-open],[data-fav],[data-close],[data-trailer-play],[data-rates],[data-cal],#sync,#cal-open,#ticket-open,#ticket-save,#cal-close,#layout,#filters-open,#filters-show,#clear-filters,#reset-all,#desc-more,#filters-close,#watched-toggle,#ticket-stats-toggle,[data-mode],[data-toggle],[data-accent],[data-ticket],[data-ticket-view],[data-ticket-month],[data-ticket-day],[data-watched],[data-drop],[data-prem],[data-prem-mode],[data-label-cinema]');
+    const t = e.target.closest('[data-view],[data-day],[data-repertoire-month],[data-cinema],[data-f],[data-open],[data-fav],[data-close],[data-trailer-play],[data-rates],[data-cal],#sync,#cal-open,#ticket-open,#ticket-save,#cal-close,#layout,#filters-open,#filters-show,#clear-filters,#reset-all,#desc-more,#filters-close,#settings-open,#settings-close,#watched-toggle,#ticket-stats-toggle,[data-mode],[data-toggle],[data-accent],[data-ticket],[data-ticket-view],[data-ticket-month],[data-ticket-day],[data-watched],[data-drop],[data-prem],[data-prem-mode],[data-label-cinema]');
     if (!t) return;
     const d = t.dataset;
     if (d.labelCinema) {
@@ -858,7 +915,11 @@ function bind() {
     }
     if (d.mode) return setTheme(d.mode);
     if (d.toggle) return toggleSetting(t);
-    if (d.accent !== undefined) return setAccent(d.accent === '' ? null : +d.accent);
+    if (d.accent !== undefined) {
+      setAccent(d.accent === '' ? null : +d.accent);
+      refreshRepertoirePreview();
+      return;
+    }
     if (d.ticketView) {
       setTicketView(d.ticketView);
       return renderTickets();
@@ -904,6 +965,8 @@ function bind() {
       return $(`.month__day[data-prem="${d.prem}"]`).focus({ preventScroll: true });
     }
     if (t.id === 'filters-open') return openFilters();
+    if (t.id === 'settings-open') return openSettings();
+    if (t.id === 'settings-close') return $('#settings').close();
     if (t.id === 'filters-show' || t.id === 'filters-close') return $('#filters').close();
     if (t.id === 'sync') return sync(true);
     if (t.id === 'cal-open') return openCalendar('calendar');
@@ -936,6 +999,7 @@ function bind() {
     }
     if (d.open) return openFilm(d.open, { trailer: !!d.trailer });
     if (d.view) {
+      if (d.view === 'ustawienia') return openSettings();
       setView(d.view);
       return d.to && $(`#${d.to}`).scrollIntoView();
     }
@@ -977,6 +1041,7 @@ function bind() {
       const k = d.f;
       if (S[k] instanceof Set) S[k].has(d.v) ? S[k].delete(d.v) : S[k].add(d.v);
       else if (k === 'favOnly') S.favOnly = !S.favOnly;
+      else if (k === 'ticketToday') S.ticketToday = !S.ticketToday;
       else S[k] = k === 'minRate' ? +d.v : d.v;
       for (const b of $$(`[data-f="${k}"]`)) b.setAttribute('aria-pressed', isOn(k, b.dataset.v));
       return renderResults();
@@ -995,6 +1060,16 @@ function bind() {
     }
   });
 
+  $('#settings').addEventListener('click', (e) => {
+    if (e.target === $('#settings')) $('#settings').close();
+  });
+  $('#q-clear').addEventListener('click', () => {
+    $('#q').value = '';
+    $('#q-clear').hidden = true;
+    S.q = '';
+    $('#q').focus();
+    renderResults();
+  });
   $('#sort').addEventListener('change', (e) => {
     S.sort = e.target.value;
     store.set('sort', S.sort);
@@ -1003,6 +1078,7 @@ function bind() {
   let qTimer;
   $('#q').addEventListener('input', (e) => {
     clearTimeout(qTimer);
+    $('#q-clear').hidden = !e.target.value;
     qTimer = setTimeout(() => {
       S.q = e.target.value.trim();
       renderResults();
