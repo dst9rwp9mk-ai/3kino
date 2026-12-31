@@ -5,12 +5,12 @@ let tickets = store.get('tickets', []);
 if (!Array.isArray(tickets)) tickets = [];
 const save = () => store.set('tickets', tickets);
 
-const VIEWS = ['list', 'posters', 'calendar', 'months'];
-let ticketView = store.get('ticketView', 'list');
+const VIEWS = ['months', 'posters', 'calendar'];
+let ticketView = store.get('ticketView', 'months');
 let calendarMonth = store.get('ticketCalendarMonth', '');
 let calendarDay = store.get('ticketCalendarDay', '');
 let statsVisible = store.get('ticketStatsVisible', true);
-if (!VIEWS.includes(ticketView)) ticketView = 'list';
+if (!VIEWS.includes(ticketView)) ticketView = 'months';
 if (typeof calendarMonth !== 'string') calendarMonth = '';
 if (typeof calendarDay !== 'string') calendarDay = '';
 statsVisible = statsVisible !== false;
@@ -177,13 +177,11 @@ function statistics(watched) {
 
 function viewControls(showWatched, watchedCount) {
   const modes = [
-    ['list', 'Lista', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
+    ['months', 'Miesiące', 'M3 5h18v16H3zM3 9h18M7 3v4M17 3v4M7 12h2M12 12h2M17 12h.01M7 16h2M12 16h2M17 16h.01'],
     ['posters', 'Plakaty', 'M4 5h5v5H4zM4 14h5v5H4zM13 7h7M13 16h7'],
     ['calendar', 'Kalendarz', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M12 12.5v5M9.5 15h5'],
-    ['months', 'Miesiące', 'M3 5h18v16H3zM3 9h18M7 3v4M17 3v4M7 12h2M12 12h2M17 12h.01M7 16h2M12 16h2M17 16h.01'],
   ];
   return `<section class="sec ticket-controls ticket-controls--sticky">
-    <h2>Przeglądanie</h2>
     <div class="options tools ticket-view-tools" role="group" aria-label="Widok biletów">${modes.map(([mode, label, icon]) => `<button class="option" data-ticket-view="${mode}" aria-pressed="${ticketView === mode}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg><span>${label}</span></button>`).join('')}</div>
     ${watchedCount ? `<button class="btn btn--wide" id="watched-toggle" aria-expanded="${showWatched}">${showWatched ? 'Ukryj' : 'Pokaż'} obejrzane (${watchedCount})</button>` : ''}
   </section>`;
@@ -240,11 +238,42 @@ function monthsView(list, isListed) {
     if (!months.has(month)) months.set(month, []);
     months.get(month).push(x);
   }
-  return [...months].sort(([a], [b]) => b.localeCompare(a)).map(([month, entries]) => `
-    <section class="sec ticket-month-group">
-      <h2>${esc(monthName(month))}<small>${entries.length} ${plural(entries.length, 'seans', 'seanse', 'seansów')}</small></h2>
-      ${cards(entries, isListed)}
-    </section>`).join('');
+  return `<div class="ticket-months" id="ticket-months">
+    ${[...months].sort(([a], [b]) => b.localeCompare(a)).map(([month, entries]) => `
+      <section class="sec ticket-month-group" data-ticket-month="${month}">
+        <h2>${esc(monthName(month))}<small>${entries.length} ${plural(entries.length, 'seans', 'seanse', 'seansów')}</small></h2>
+        ${cards(entries, isListed)}
+      </section>`).join('')}
+  </div>`;
+}
+
+export function setupTicketMonthsSticky() {
+  const sticky = document.querySelector('#ticket-month-sticky');
+  const root = document.querySelector('#ticket-months');
+  if (!sticky || !root) return;
+  const update = () => {
+    const controls = document.querySelector('.ticket-controls--sticky');
+    if (controls) sticky.style.top = `${Math.ceil(controls.getBoundingClientRect().height)}px`;
+    const threshold = controls ? controls.getBoundingClientRect().bottom : 100;
+    const sections = [...root.querySelectorAll('[data-ticket-month]')];
+    let current = null;
+    for (const section of sections) {
+      if (section.getBoundingClientRect().top <= threshold) current = section;
+    }
+    if (!current) {
+      sticky.hidden = true;
+      return;
+    }
+    sticky.hidden = false;
+    const title = current.querySelector('h2');
+    if (!title) return;
+    const name = title.childNodes[0].textContent.trim();
+    const count = title.querySelector('small')?.textContent.trim() || '';
+    sticky.innerHTML = `<b>${name}</b><span>${count}</span>`;
+  };
+  addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update);
+  update();
 }
 
 export function ticketsHtml({ showWatched, isListed }) {
@@ -257,6 +286,7 @@ export function ticketsHtml({ showWatched, isListed }) {
   else content = visible.length ? cards(sortedTickets(visible), isListed) : '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
   return `<h1>Bilety</h1>
     ${tickets.length ? viewControls(showWatched, watched.length) : ''}
+    ${ticketView === 'months' && tickets.length ? '<div class="ticket-month-sticky" id="ticket-month-sticky" hidden></div>' : ''}
     ${tickets.length ? content : `<section class="sec"><div class="empty"><h3>Brak biletów</h3><p>Otwórz film i dodaj seans do Biletów lub kalendarza, a pojawi się tutaj.</p><button class="btn btn--p btn--wide" data-view="repertuar">Przejdź do repertuaru</button></div></section>`}
     ${statsControls(watched)}
     ${tickets.length ? '<p class="note ticket-removal-note">Usunięcie biletu nie usuwa wydarzenia z kalendarza w telefonie.</p>' : ''}`;

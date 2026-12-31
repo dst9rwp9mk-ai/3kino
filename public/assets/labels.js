@@ -12,8 +12,29 @@ export const LABELS = [
   ['stage', 'Helios na Scenie', 'Balet, opera i koncerty', /scenie|balet|opera|teatr|koncert/i, 'helios'],
   ['art', 'Kino Konesera', 'Kino artystyczne i przeglądy', /konesera|sztuka|kultur|według|retrospek|przegląd/i, 'helios'],
   ['special', 'Pokaz Specjalny', 'Sylwester, maratony i pokazy specjalne', /sylwest|maraton|specjaln/i],
-  ['tech', 'IMAX', 'Format i sala, w szczegółach filmu', null, 'helios'],
+  ['tech', 'IMAX', 'Format i sala, w szczegółach filmu', /imax|dream|atmos/i, 'helios'],
   ['other', 'Inne cykle', 'Pozostałe etykiety kin'],
 ];
 
 export const labelKind = (name) => LABELS.find(([, , , re]) => re?.test(name))?.[0] ?? 'other';
+
+export const EXACT_LABELS = [
+  'Apokalipsa według Béli Tarra',
+  'Balet w centrum',
+  'Balet w kinie',
+  'Helios Sport',
+  'Helios dla Dzieci',
+  'Helios na Scenie',
+  'Hollywood classics reloaded',
+  'Kino Kobiet',
+  'Kino Konesera',
+  'Maraton Filmowy',
+  'Odrestaurowana wersja 4K',
+  'Pokaz Specjalny',
+  'Salon Kultury Helios',
+  'Sylwester w kinie',
+  'przedpremiera',
+  'rekonstrukcja 4K',
+];
+
+export const exactLabelKey = (name) => `tag:${name}`;

@@ -9,6 +9,22 @@ const normGenres = (list) => uniq((list || []).map((g) => g.trim().toLowerCase()
 const DROP_TAGS = new Set(['premiera', 'familijny']);
 const STAGE_RE = /balet|opera|koncert|royal ballet|live viewing|helios na scenie|sztuka w centrum|andr[eé] rieu|world tour/i;
 
+function cleanDescription(value) {
+  if (typeof value !== 'string') return null;
+  const cleaned = value
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/<div\s+class\s*=.*$/i, '')
+    .replace(/<[^<]*$/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#039;|&apos;/gi, "'")
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\n\s*\n/g, '\n\n')
+    .trim();
+  return cleaned || null;
+}
+
 const dirsCompatible = (a = [], b = []) => {
   const x = surnames(a);
   const y = surnames(b);
@@ -46,8 +62,8 @@ function unify(h, g) {
       directors: m.directors || [],
       cast: m.cast || [],
       country: m.country || null,
-      description: m.description || null,
-      summary: m.summary || null,
+      description: cleanDescription(m.description),
+      summary: cleanDescription(m.summary),
       poster: m.poster || null,
       backdrop: m.backdrop || null,
       trailer: m.trailer || null,
@@ -65,7 +81,7 @@ function unify(h, g) {
     if (!f) {
       f = register({
         title: m.title, originalTitle: null, year: m.year, duration: m.duration, age: m.age, genres: normGenres(m.genres),
-        directors: m.directors, cast: m.cast, country: m.country, description: m.description, summary: null,
+        directors: m.directors, cast: m.cast, country: m.country, description: cleanDescription(m.description), summary: null,
         poster: m.posterLarge || m.poster, backdrop: null, trailer: m.trailer, premiereDate: m.premiereDate,
         isEvent: false, parts: null, polish: /^polska$/i.test(m.country || ''), links: [], screenings: [],
       });
@@ -78,7 +94,7 @@ function unify(h, g) {
       if (!f.cast.length) f.cast = m.cast;
       f.country ||= m.country;
       // opisy GCF bywają pełniejsze, ale zaczynają się od opisu cyklu – bierzemy je tylko, gdy nie ma innego
-      f.description ||= m.description;
+      f.description ||= cleanDescription(m.description);
       f.poster ||= m.posterLarge || m.poster;
       f.trailer ||= m.trailer;
       f.premiereDate ||= m.premiereDate;
@@ -99,7 +115,7 @@ function unify(h, g) {
         title: m.title, originalTitle: m.originalTitle && norm(m.originalTitle) !== k ? m.originalTitle : null,
         year: m.year || null, duration: m.duration || null, age: m.age ?? null, genres: normGenres(m.genres),
         directors: m.directors || [], cast: m.cast || [], country: m.country || null,
-        description: m.description || m.summary || null, summary: m.summary || null,
+        description: cleanDescription(m.description || m.summary), summary: cleanDescription(m.summary),
         poster: m.posterLarge || m.poster || null, backdrop: m.backdrop || null, trailer: m.trailer || null,
         premiereDate: m.premiereDate, where: [], links: [],
       };
@@ -109,7 +125,7 @@ function unify(h, g) {
       u.duration ||= m.duration;
       if (!u.directors.length) u.directors = m.directors || [];
       if (!u.genres.length) u.genres = normGenres(m.genres);
-      u.description ||= m.description || m.summary || null;
+      u.description ||= cleanDescription(m.description || m.summary);
       u.trailer ||= m.trailer;
       u.poster ||= m.posterLarge || m.poster;
       if (m.premiereDate < u.premiereDate) u.premiereDate = m.premiereDate;
@@ -139,8 +155,8 @@ function finalizeFilm(f, today, history) {
     if (!f.cast.length) f.cast = fm.cast;
     if (!f.genres.length) f.genres = normGenres(fm.genres);
     f.country ||= fm.countries.join(', ') || null;
-    f.description ||= fm.plot || null;
-    f.summary ||= fm.plot || null;
+    f.description ||= cleanDescription(fm.plot);
+    f.summary ||= cleanDescription(fm.plot);
     f.poster ||= fm.poster;
     f.backdrop ||= fm.backdrop;
   }

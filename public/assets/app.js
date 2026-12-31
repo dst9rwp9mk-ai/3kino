@@ -1,8 +1,8 @@
 // Trójkino — logika strony. Bez zależności i bez kroku budowania: czyste moduły ES.
 import { accentHtml, applyAccent, bindWheel, setAccent } from './accent.js';
-import { LABELS, labelKind } from './labels.js';
+import { EXACT_LABELS, LABELS, exactLabelKey, labelKind } from './labels.js';
 import { premiereCalendar } from './premieres.js';
-import { addTicket, getTicketPoster, hasTicket, removeTicket, setTicketDay, setTicketMonth, setTicketView, setWatched, ticketKey, ticketsHtml, toggleTicketStats } from './tickets.js';
+import { addTicket, getTicketPoster, hasTicket, removeTicket, setTicketDay, setTicketMonth, setTicketView, setWatched, setupTicketMonthsSticky, ticketKey, ticketsHtml, toggleTicketStats } from './tickets.js';
 import { $, $$, MON, MON_GEN, NOW, TODAY, WD_LONG, addDays, dayLong, dayShort, diffDays, esc, img, mins, nf, norm, nowWarsaw, parts, plural, reduced, relDay, store, tick } from './util.js';
 
 /* ───────── Stan ───────── */
@@ -85,12 +85,18 @@ function prepare(data) {
 /** Rodzaje etykiet seansu: cykle kina, format sali oraz premiera albo nowość. */
 function kindsOf(f, s) {
   const kinds = (s.tags || []).map(labelKind);
+  for (const name of s.tags || []) kinds.push(exactLabelKey(name));
+  for (const name of s.tech || []) kinds.push(exactLabelKey(name));
   if (s.tech?.length || s.fmt !== '2D') kinds.push('tech');
   const status = statusOf(f, s.t.slice(0, 10));
   if (status) kinds.push(status[0]);
   return kinds;
 }
-const offKinds = (s) => s.kinds.filter((k) => !shown(`label:${k}`));
+const offKinds = (s) => s.kinds.filter((k) =>
+  k.startsWith('tag:')
+    ? !shown('labels') || !shown(`label:${k}`)
+    : k === 'labels' || !shown(`label:${k}`)
+);
 const isHidden = (s) => offKinds(s).length > 0;
 const activeDay = () => (S.q ? 'all' : S.day);
 function screeningPass(s, day, ignoreCinema = false) {
@@ -155,7 +161,12 @@ const CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M1
 const EXT = '<svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M11 7H6v11h11v-5"/></svg>';
 
 const badge = (kind, name) => (name && labelShown(kind) ? `<span class="badge badge--${kind}">${esc(name)}</span>` : '');
-const tagBadges = (tags) => tags.map((t) => badge(labelKind(t), t)).filter(Boolean);
+const tagBadges = (tags) => tags
+  .filter((name) => shown('labels') &&
+    shown(`label:${exactLabelKey(name)}`) &&
+    (name !== 'IMAX' || shown('label:tech')))
+  .map((t) => badge(labelKind(t), t))
+  .filter(Boolean);
 /** Etykieta wynikająca z daty premiery: [rodzaj, nazwa] albo null. */
 function statusOf(f, day) {
   if (!f.premiereDate) return null;
@@ -210,7 +221,12 @@ function filmCard({ f, shows: list }, day) {
     .join('');
   const more = all && groups.some(([, items]) => items.length > PER_CINEMA) ? `<button class="btn btn--wide" data-open="${f.id}">Wszystkie seanse (${list.length})</button>` : '';
   const mine = mineBadge(f, list, all);
-  const badges = mine + statusBadge(f, day) + tagBadges(f.tags || []).slice(0, 3).join('');
+  const tags = [...new Set([
+    ...(f.tags || []).filter((name) => name.toLowerCase() !== 'przedpremiera'),
+    ...list.flatMap((s) => (s.tags || []).filter((name) => name.toLowerCase() !== 'przedpremiera')),
+    ...list.flatMap((s) => s.tech || []),
+  ])];
+  const badges = mine + statusBadge(f, day) + tagBadges(tags).slice(0, 3).join('');
   return `<article class="ticket ${mine ? 'ticket--mine' : ''}" data-id="${f.id}">
     <div class="ticket__top film" data-open="${f.id}">
       <div class="poster">${img(f.poster)}</div>
@@ -227,6 +243,11 @@ function filmCard({ f, shows: list }, day) {
 }
 const filmTile = ({ f, shows: list }, day) => {
   const mine = mineBadge(f, list, day === 'all');
+  const tags = [...new Set([
+    ...(f.tags || []).filter((name) => name.toLowerCase() !== 'przedpremiera'),
+    ...list.flatMap((s) => (s.tags || []).filter((name) => name.toLowerCase() !== 'przedpremiera')),
+    ...list.flatMap((s) => s.tech || []),
+  ])];
   if (mine) {
     return `<article class="tile tile--mine" data-id="${f.id}">
       <button class="tile__top" data-open="${f.id}">
@@ -242,7 +263,7 @@ const filmTile = ({ f, shows: list }, day) => {
   }
   return `<button class="tile ${mine ? 'tile--mine' : ''}" data-open="${f.id}">
     <span class="poster">${img(f.poster)}</span>
-    <h3>${esc(f.title)}</h3>${rateLine(f)}<p class="meta">${showCount(list.length)}</p>${mine ? `<span class="badges">${mine}</span>` : ''}
+    <h3>${esc(f.title)}</h3>${rateLine(f)}<p class="meta">${showCount(list.length)}</p>${mine || tags.length ? `<span class="badges">${mine}${tagBadges(tags).slice(0, 3).join('')}</span>` : ''}
   </button>`;
 };
 const screeningList = ({ f, shows: list }, day) => {
@@ -522,6 +543,7 @@ function renderPremieres() {
 /* ───────── Widok: bilety ───────── */
 function renderTickets() {
   $('#view-bilety').innerHTML = ticketsHtml({ showWatched: S.showWatched, isListed: (id) => byId.has(id) });
+  setupTicketMonthsSticky();
 }
 
 /* ───────── Widok: ustawienia ───────── */
@@ -538,6 +560,49 @@ function renderSettings() {
   const mode = ([value, label, description, icon]) => `<button class="option appearance-option" data-mode="${value}" aria-pressed="${value === theme}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span><b>${label}</b><small>${description}</small></span></button>`;
   const toggle = (key, label) => `<button class="switch" role="switch" data-toggle="${key}" aria-checked="${shown(key)}"><span>${label}</span><i></i></button>`;
   const group = (key, label, content, id = '') => `<details class="sec settings-group" data-settings-group="${key}" ${id ? `id="${id}"` : ''}${settingsCollapsed.has(key) ? '' : ' open'}><summary><h2>${label}</h2></summary><div class="settings-group__body"${key === 'data' ? ' id="settings-data"' : ''}>${content}</div></details>`;
+  const exactNames = [...new Set([
+    ...EXACT_LABELS,
+    'IMAX',
+    'Dream',
+    'Atmos',
+    ...FILMS.flatMap((f) => [
+      ...(f.tags || []),
+      ...f.sc.flatMap((s) => s.tags || []),
+      ...f.sc.flatMap((s) => s.tech || []),
+    ]),
+  ])].sort((a, b) => a.localeCompare(b, 'pl'));
+  const statusToggles = LABELS
+    .filter(([kind]) => ['new', 'premiere', 'tech'].includes(kind))
+    .map(([kind, name, about, , cinema]) => `<div class="label-setting" data-label-cinema-row="${cinema || 'other'}">${toggle(`label:${kind}`, `<span class="badge badge--${kind}">${name}</span><small>${about}</small>`)}</div>`)
+    .join('');
+  const exactDescriptions = {
+    'Apokalipsa według Béli Tarra': 'Etykieta wydarzenia artystycznego GCF',
+    'Balet w centrum': 'Balet i występy sceniczne GCF',
+    'Balet w kinie': 'Transmisje baletu i sceny GCF',
+    'Dream': 'Format sali Helios Dream',
+    'Atmos': 'Dźwięk Dolby Atmos',
+    'Helios dla Dzieci': 'Seanse przeznaczone dla dzieci',
+    'Helios na Scenie': 'Balet, opera, teatr i koncerty',
+    'Helios Sport': 'Sport, góry i transmisje sportowe',
+    'Hollywood classics reloaded': 'Klasyka kina w wersjach odnowionych',
+    'IMAX': 'Format i sala IMAX',
+    'Kino Kobiet': 'Seanse dla kobiet',
+    'Kino Konesera': 'Kino artystyczne i przeglądy',
+    'Maraton Filmowy': 'Maratony i seanse wielkoprojektowe',
+    'Odrestaurowana wersja 4K': 'Odrestaurowana wersja w jakości 4K',
+    'Pokaz Specjalny': 'Pokazy specjalne i wydarzenia',
+    'przedpremiera': 'Seans przed oficjalną premierą',
+    'rekonstrukcja 4K': 'Odrestaurowana wersja 4K',
+    'Salon Kultury Helios': 'Etykieta wydarzeń salonu kultury',
+    'Sylwester w kinie': 'Sylwestrowe seanse i maratony',
+  };
+  const exactToggles = statusToggles + exactNames
+    .filter((name) => !['IMAX'].includes(name))
+    .map((name) => {
+    const kind = labelKind(name);
+    const description = exactDescriptions[name] || 'Etykieta seansów i wydarzeń kina';
+    return `<div class="label-setting" data-label-cinema-row="${kind === 'gcf' ? 'gcf' : kind === 'other' ? 'other' : 'helios'}">${toggle(`label:${exactLabelKey(name)}`, `<span class="badge badge--${kind}">${esc(name)}</span><small>${esc(description)}</small>`)}</div>`;
+  }).join('');
   $('#settings-in').innerHTML = `
     ${group('data', 'Dane z dnia', dataSettingsHtml())}
     ${group('appearance', 'Wygląd', `<div class="appearance-options">${modes.map(mode).join('')}</div>
@@ -552,7 +617,7 @@ function renderSettings() {
         <button class="option" data-label-cinema="helios" aria-pressed="false">Helios</button>
         <button class="option" data-label-cinema="gcf" aria-pressed="false">GCF</button>
       </div>
-      <div class="card switches">${LABELS.map(([kind, name, about, , cinema]) => `<div class="label-setting" data-label-cinema-row="${cinema || 'other'}">${toggle(`label:${kind}`, `<span class="badge badge--${kind}">${name}</span><small>${about}</small>`)}</div>`).join('')}</div>`, 'labels')}`;
+      <div class="card switches">${exactToggles}</div>`, 'labels')}`;
 }
 const applyGlass = () => document.documentElement.toggleAttribute('data-glass', shown('glass'));
 function refreshRepertoirePreview() {
@@ -668,6 +733,21 @@ function scheduleHtml(f) {
     .join('')}${notes.length ? `<p class="note">W tym dniu także w ramach: ${notes.map(esc).join(', ')}.</p>` : ''}`;
 }
 
+function cleanDescription(value) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/<div\s+class\s*=.*$/i, '')
+    .replace(/<[^<]*$/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#039;|&apos;/gi, "'")
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\n\s*\n/g, '\n\n')
+    .trim();
+}
+
 function sheetHtml(f) {
   const hasShows = !!f.sc?.length;
   const cinemas = hasShows ? new Set(f.sc.map((s) => s.c)).size : 0;
@@ -675,12 +755,20 @@ function sheetHtml(f) {
   const facts = [f.year, f.duration && `${f.duration} min`, ...(f.genres || []).slice(0, 4), f.age ? `od ${f.age} lat` : null, f.country].filter(Boolean);
   const langs = hasShows ? [...new Set(f.sc.map((s) => s.lang).filter(Boolean))].map((l) => LANG_LABEL[l]) : [];
   const techs = hasShows ? [...new Set(f.sc.flatMap((s) => [s.fmt === '3D' ? '3D' : null, ...(s.tech || [])]).filter(Boolean))] : [];
-  const desc = f.description && f.description !== f.plot ? f.description : '';
+  const plot = cleanDescription(f.plot);
+  const desc = cleanDescription(f.description);
   const badges = statusBadge(f) + tagBadges(f.tags || []).join('') + techs.map((t) => badge('tech', t)).join('');
   const run = [];
-  if (f.premiereDate) run.push(['Premiera', dayShort(f.premiereDate), f.premiereDate > TODAY ? `za ${diffDays(TODAY, f.premiereDate)} ${plural(diffDays(TODAY, f.premiereDate), 'dzień', 'dni', 'dni')}` : WD_LONG[parts(f.premiereDate).wd].toLowerCase()]);
+  if (f.premiereDate) {
+    const p = parts(f.premiereDate);
+    const fullPremiere = `${p.day} ${MON_GEN[p.m - 1]} ${p.y}`;
+    run.push(['Premiera', fullPremiere, f.premiereDate > TODAY ? `za ${diffDays(TODAY, f.premiereDate)} ${plural(diffDays(TODAY, f.premiereDate), 'dzień', 'dni', 'dni')}` : WD_LONG[p.wd].toLowerCase()]);
+  }
   if (hasShows) {
-    if (f.firstShow && f.firstShow <= TODAY) run.push(['Na ekranach od', dayShort(f.firstShow), `${weeks}. tydzień wyświetlania`]);
+    if (f.firstShow && f.firstShow <= TODAY) {
+      const screenDays = diffDays(f.firstShow, TODAY);
+      run.push(['Na ekranach od', `${screenDays} ${plural(screenDays, 'dzień', 'dni', 'dni')}`, `${weeks}. tydzień wyświetlania`]);
+    }
     else run.push(['Pierwszy seans', dayShort(f.sc[0].t.slice(0, 10)), relDay(f.sc[0].t.slice(0, 10)).toLowerCase()]);
     run.push(['Seanse do', dayShort(f.lastShow), 'dalszy plan kina ogłaszają co tydzień']);
     run.push(['W planie', showCount(f.sc.length), `${cinemas} ${plural(cinemas, 'kino', 'kina', 'kin')}`]);
@@ -695,7 +783,7 @@ function sheetHtml(f) {
       ${badges ? `<div class="badges">${badges}</div>` : ''}
       <div class="actions">${f.trailer ? `<button class="btn btn--p" data-trailer-play="${esc(f.trailer)}">Zwiastun</button>` : ''}${byId.get(f.id)?.sc ? `<button class="btn" data-fav="${f.id}" aria-pressed="${S.favs.has(f.id)}">${HEART}<span>${S.favs.has(f.id) ? 'Na mojej liście' : 'Chcę zobaczyć'}</span></button>` : ''}</div>
       <section class="sec"><h2>Seanse</h2>${hasShows ? `<div class="days" id="sched-days" role="tablist" aria-label="Dzień">${daysHtml(sheetDay, { all: false, source: [f] })}</div><div class="sched" id="sched-list">${scheduleHtml(f)}</div><div class="schedule-actions"><button class="btn" id="cal-open">${CALENDAR}<span>Dodaj do kalendarza</span></button><button class="btn" id="ticket-open">${TICKET_ICON}<span>Dodaj do Biletów</span></button></div>` : '<p class="note">Seanse nie są jeszcze w sprzedaży. Repertuar pojawi się bliżej premiery.</p>'}</section>
-      ${f.plot || desc ? `<details class="sec detail-section" open><summary><h2>O filmie</h2></summary>${f.plot ? `<p>${esc(f.plot)}</p>` : ''}${desc ? `<p class="desc" id="desc">${esc(desc)}</p><button class="btn btn--wide" id="desc-more">Rozwiń szczegóły filmu</button>` : ''}</details>` : ''}
+      ${plot || desc ? `<details class="sec detail-section" open><summary><h2>O filmie</h2></summary>${plot ? `<p>${esc(plot)}</p>` : ''}${desc && desc !== plot ? `<p class="desc" id="desc">${esc(desc)}</p><button class="btn btn--wide" id="desc-more">Rozwiń szczegóły filmu</button>` : ''}</details>` : ''}
       ${f.parts ? `<section class="sec"><h2>W programie</h2><p>${esc(f.parts.join(', '))}</p></section>` : ''}
       ${people.length ? `<details class="sec detail-section" open><summary><h2>Twórcy i wersje</h2></summary><dl class="card people">${people.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v.join(', '))}</dd>`).join('')}</dl></details>` : ''}
       ${scoresHtml(f)}
@@ -711,16 +799,19 @@ function showFilm(id, { trailer = false } = {}) {
   sheetDay = days.includes(S.day) ? S.day : days[0] || null;
   sheetFilm = f;
   sheet.classList.remove('is-closing');
+  sheet.classList.remove('is-swiping', 'is-swipe-reset');
+  sheet.style.setProperty('--swipe-y', '0px');
   sheet.innerHTML = sheetHtml(f);
   $('#rates')?.addEventListener('scroll', markRates, { passive: true });
   if (!sheet.open) sheet.showModal();
-  $('.sheet__scroll', sheet).scrollTop = 0;
+  const scroll = $('.sheet__scroll', sheet);
+  scroll.scrollTop = 0;
   if ($('#sched-days')) centerSelectedDay($('#sched-days'));
   if (trailer && f.trailer) playTrailer(f.trailer);
   document.title = `${f.title} — Trójkino`;
   return true;
 }
-function hideFilm() {
+function hideFilm(swipeOffset = 0) {
   if (!sheet.open || sheet.classList.contains('is-closing')) return;
   $('#calendar').close();
   const done = () => {
@@ -730,17 +821,22 @@ function hideFilm() {
     document.title = 'Trójkino — repertuar kin Trójmiasta';
   };
   if (reduced) return done();
+  sheet.classList.remove('is-swiping', 'is-swipe-reset');
+  if (swipeOffset > 0) sheet.style.setProperty('--swipe-y', `${swipeOffset}px`);
   sheet.classList.add('is-closing');
   sheet.addEventListener('animationend', done, { once: true });
+  setTimeout(() => {
+    if (sheet.open && sheet.classList.contains('is-closing')) done();
+  }, 260);
 }
-function closeDialog(dialog) {
+function closeDialog(dialog, swipeOffset = 0) {
   if (!dialog?.open || dialog.classList.contains('is-closing')) return;
   if (reduced) {
     dialog.close();
     return;
   }
-  dialog.classList.remove('is-swiping');
-  dialog.style.transform = '';
+  dialog.classList.remove('is-swiping', 'is-swipe-reset');
+  dialog.style.setProperty('--swipe-y', `${Math.max(0, swipeOffset)}px`);
   dialog.classList.add('is-closing');
   const done = () => {
     dialog.classList.remove('is-closing');
@@ -756,11 +852,14 @@ function openFilm(id, opts) {
   history.pushState({ tk: 1 }, '', `#film=${encodeURIComponent(id)}`);
   showFilm(id, opts);
 }
-function closeFilm() {
-  if (history.state?.tk) history.back();
+function closeFilm(swipeOffset = 0) {
+  if (history.state?.tk) {
+    sheet.style.setProperty('--swipe-y', `${Math.max(0, swipeOffset)}px`);
+    history.back();
+  }
   else {
     history.replaceState(null, '', location.pathname + location.search);
-    hideFilm();
+    hideFilm(swipeOffset);
   }
 }
 function syncFromHash() {
@@ -918,14 +1017,18 @@ function bind() {
     let startY = null;
     let startX = null;
     let dragging = false;
+    let distance = 0;
     dialog.addEventListener('pointerdown', (event) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (event.target.closest('button, a, input, select, textarea')) return;
       const rect = dialog.getBoundingClientRect();
       const scroll = dialog.querySelector('.panel__scroll, .sheet__scroll');
       if (event.clientY - rect.top > 110 || (scroll && scroll.scrollTop > 0)) return;
       startY = event.clientY;
       startX = event.clientX;
       dragging = false;
+      distance = 0;
+      dialog.setPointerCapture?.(event.pointerId);
     });
     dialog.addEventListener('pointermove', (event) => {
       if (startY === null) return;
@@ -933,33 +1036,41 @@ function bind() {
       const dx = event.clientX - startX;
       if (!dragging && dy > 8 && dy > Math.abs(dx)) dragging = true;
       if (!dragging) return;
+      event.preventDefault();
+      distance = Math.max(0, dy);
       dialog.classList.add('is-swiping');
-      dialog.style.transform = `translateY(${Math.max(0, dy)}px)`;
+      dialog.style.setProperty('--swipe-y', `${distance}px`);
     });
     const finish = () => {
       if (startY === null) return;
-      const dy = dialog.classList.contains('is-swiping') ? dialog.style.transform : '';
-      dialog.classList.remove('is-swiping');
-      dialog.style.transform = '';
-      const distance = dragging ? Number.parseFloat(dy.match(/[\d.]+/)?.[0] || '0') : 0;
       startY = null;
       startX = null;
+      if (dragging && distance >= 80) {
+        dragging = false;
+        close(distance);
+        return;
+      }
+      dialog.classList.remove('is-swiping');
+      dialog.classList.add('is-swipe-reset');
+      dialog.style.setProperty('--swipe-y', '0px');
+      setTimeout(() => dialog.classList.remove('is-swipe-reset'), 180);
       dragging = false;
-      if (distance >= 80) close();
+      distance = 0;
     };
     dialog.addEventListener('pointerup', finish);
     dialog.addEventListener('pointercancel', () => {
       startY = null;
       startX = null;
       dragging = false;
-      dialog.classList.remove('is-swiping');
-      dialog.style.transform = '';
+      distance = 0;
+      dialog.classList.remove('is-swiping', 'is-swipe-reset');
+      dialog.style.setProperty('--swipe-y', '0px');
     });
   };
-  bindSwipeToClose($('#sheet'), closeFilm);
-  bindSwipeToClose($('#filters'), () => closeDialog($('#filters')));
-  bindSwipeToClose($('#settings'), () => closeDialog($('#settings')));
-  bindSwipeToClose($('#calendar'), () => closeDialog($('#calendar')));
+  bindSwipeToClose($('#sheet'), (distance) => closeFilm(distance));
+  bindSwipeToClose($('#filters'), (distance) => closeDialog($('#filters'), distance));
+  bindSwipeToClose($('#settings'), (distance) => closeDialog($('#settings'), distance));
+  bindSwipeToClose($('#calendar'), (distance) => closeDialog($('#calendar'), distance));
   const updateStuckBar = () => {
     const bar = $('#bar');
     if (!bar) return;
