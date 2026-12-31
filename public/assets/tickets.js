@@ -103,13 +103,18 @@ export function toggleTicketStats() {
 }
 
 const ended = (x) => new Date(Date.parse(`${x.t}:00Z`) + x.minutes * 6e4).toISOString().slice(0, 16) < NOW;
+const ticketCinemaLogoSrc = (cinemaName) => {
+  if (!/gcf/i.test(cinemaName || '')) return 'assets/helios-mark.svg';
+  return 'assets/gcf-mark.svg';
+};
 function ticketCard(x, isListed) {
   const open = isListed(x.filmId) ? `data-open="${esc(x.filmId)}"` : '';
   const key = esc(x.key);
   const date = parts(x.t.slice(0, 10));
   const fullDate = `${date.day} ${MON_GEN[date.m - 1]} ${date.y}`;
   const cinemaKey = /gcf/i.test(x.cinema || '') ? 'gcf' : 'helios';
-  const cinemaLogo = `<img class="ticket-cinema-logo" src="assets/${cinemaKey}-mark.svg" alt="">`;
+  const cinemaLogoSrc = ticketCinemaLogoSrc(x.cinema);
+  const cinemaLogo = `<img class="ticket-cinema-logo ticket-cinema-logo--${cinemaKey}" src="${cinemaLogoSrc}" alt="">`;
   return `<article class="ticket ${x.watched ? 'ticket--watched' : ''}">
     <div class="ticket__top film" ${open}>
       <div class="poster">${ticketPoster(x.poster, x.filmId)}</div>

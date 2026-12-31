@@ -311,11 +311,16 @@ function centerSelectedDay(root) {
 /* ───────── Widok: repertuar ───────── */
 const ALL_CINEMAS_ICON = TICKET_ICON;
 const CINEMA_LOGOS = {
-  helios: 'assets/helios-mark.svg',
   gcf: 'assets/gcf-mark.svg',
 };
+const cinemaLogoSrc = (cinema) => cinema === 'helios'
+  ? 'assets/helios-mark.svg'
+  : cinema === 'gcf'
+    ? 'assets/gcf-mark.svg'
+    : null;
 function cinemaIcon(id) {
-  const logo = CINEMA_LOGOS[id.split('-')[0]];
+  const cinema = id.split('-')[0];
+  const logo = cinemaLogoSrc(cinema);
   return logo ? (shown('cinemaLogos') ? `<img class="cinema-logo" src="${logo}" alt="">` : '') : ALL_CINEMAS_ICON;
 }
 /** Małe kafelki kin w przyklejonym pasku. */
