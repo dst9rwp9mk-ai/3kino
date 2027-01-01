@@ -1,7 +1,8 @@
 # Trójkino
 
 Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Heliosa Gdynia**
-(Centrum Riviera) i **Gdyńskiego Centrum Filmowego** z ocenami z **Filmwebu** i **Metacritic**.
+(Centrum Riviera) i **Gdyńskiego Centrum Filmowego** z ocenami z **Filmwebu**, **Metacritic**
+i **Rotten Tomatoes**.
 
 <img src="docs/screenshot-dark.png" alt="Trójkino – tryb ciemny" width="375">
 
@@ -21,9 +22,9 @@ Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Helios
 - **Filtry** — panel z dolnego menu: pora dnia, wersja językowa, format (2D/3D/IMAX/Dream/Atmos),
   minimalna ocena, rodzaj, ulubione, gatunek.
 - **Premiery** — lista albo kalendarz miesięczny z plakatami, z liczbą osób, które chcą zobaczyć film.
-- **Karta filmu** — oceny Filmweb i Metacritic z odnośnikami i logotypami, opis, zwiastun, polska premiera kinowa
-  z Filmwebu (oraz osobno informacyjna premiera światowa), liczba dni i tygodni wyświetlania oraz pełna data
-  ostatnich seansów.
+- **Karta filmu** — oceny Filmweb, Metacritic i Rotten Tomatoes z odnośnikami i logotypami, w tym
+  Tomatometer krytyków i Popcornmeter widzów; opis, zwiastun, polska premiera kinowa z Filmwebu
+  (oraz osobno informacyjna premiera światowa), liczba dni i tygodni wyświetlania oraz pełna data ostatnich seansów.
 - **Dodaj do kalendarza** — wybór dnia, godziny i kina, zapis seansu w Biletach oraz plik `.ics` z tytułem,
   adresem kina i czasem trwania, który można otworzyć w Kalendarzu na iPhonie.
 - **Dodaj do Biletów** — zapisuje wybrany seans w aplikacji bez tworzenia wydarzenia w kalendarzu.
@@ -34,7 +35,7 @@ Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Helios
   Opcjonalne statystyki pokazują liczbę obejrzanych seansów oraz najczęstszy dzień tygodnia, godzinę i kino.
 - **Ustawienia** — odświeżanie repertuaru oraz data, liczby tytułów i seansów i źródła danych; sześć motywów:
   jasny, ciemny, AMOLED, zgodny z systemem, wysoki kontrast i sepia. Motywy wybiera się na kafelkach z ikonami.
-  Dostępne są też kolor przycisków, szklane menu, duże kafelki polecanych filmów, oceny i logotypy. Kategorie
+  Dostępne są też kolor przycisków, szklane menu, duże kafelki polecanych filmów, wybór widocznych ocen i logotypów. Kategorie
   ustawień można zwijać, a ich stan jest zapamiętywany. Wyłączony rodzaj etykiety (np. Kino Kobiet) ukrywa
   swoje seanse w repertuarze.
 - Wygląd dopasowany do iPhone'a, ulubione i ustawienia zapamiętywane na urządzeniu.
@@ -63,7 +64,8 @@ Skrót na iPhonie: otwórz adres strony w Safari, stuknij Udostępnij, potem „
 
 Strona prosi serwer o świeży repertuar przy każdym otwarciu i po powrocie do niej; w Ustawieniach jest też
 przycisk „Odśwież dane z kin”. Poprzedni repertuar zostaje na ekranie, aż nowy będzie gotowy (zwykle około pół minuty).
-Serwer pobiera dane najwyżej raz na 5 minut, a oceny i daty premier Filmwebu oraz oceny Metacritic raz dziennie.
+Serwer pobiera dane najwyżej raz na 5 minut, a oceny i daty premier Filmwebu oraz oceny Metacritic i Rotten Tomatoes
+raz dziennie.
 
 Dane można też pobierać bez otwierania strony:
 
@@ -91,11 +93,13 @@ inny adres: zmienna `SITE_URL`). Skrypt kończy się błędem tylko wtedy, gdy p
 | GCF     | parsowanie stron `gcf.org.pl/kino-studyjne` (lista, strony filmów, dni) | `scripts/lib/gcf.js` |
 | Filmweb | `filmweb.pl/api/v1` — wyszukanie i oceny; strona filmu — daty premier | `scripts/lib/filmweb.js` |
 | Metacritic | `backend.metacritic.com` — tytuł międzynarodowy i rok, potem oceny | `scripts/lib/metacritic.js` |
+| Rotten Tomatoes | wyszukiwanie i publiczna karta filmu — Tomatometer i Popcornmeter | `scripts/lib/rottentomatoes.js` |
 
 Scalanie (`scripts/lib/build.js`): ten sam film z różnych kin łączony jest po tytule i reżyserze,
 ukraińskie wersje Heliosa trafiają pod film główny, a dopiski GCF w tytule („| NAPISY”, „| BALET W KINIE”)
-stają się wersją językową albo etykietą cyklu. Dopasowania Filmwebu są zapamiętywane w
-`data/filmweb-cache.json`, a `data/history.json` pamięta, od kiedy tytuł jest na afiszu.
+stają się wersją językową albo etykietą cyklu. Dopasowania i oceny serwisów są zapamiętywane w
+`data/filmweb-cache.json`, `data/metacritic-cache.json` i `data/rottentomatoes-cache.json`;
+`data/history.json` pamięta, od kiedy tytuł jest na afiszu.
 
 Dwie rzeczy, o których warto wiedzieć:
 
@@ -119,7 +123,7 @@ scripts/schedule.mjs  codzienne odświeżanie (launchd)
 ## Zastrzeżenia
 
 Projekt hobbystyczny, do użytku prywatnego. Nie jest powiązany z Heliosem, Gdyńskim Centrum Filmowym,
-Filmwebem ani Metacritic. Korzysta z nieoficjalnych, nieudokumentowanych interfejsów tych serwisów, które mogą się
+Filmwebem, Metacritic ani Rotten Tomatoes. Korzysta z nieoficjalnych, nieudokumentowanych interfejsów tych serwisów, które mogą się
 zmienić albo przestać działać. Repertuar, opisy, plakaty i oceny należą do ich właścicieli — dlatego
 nie ma ich w repozytorium. Serwer pobiera repertuar najwyżej raz na 5 minut; nie zwiększaj tej częstotliwości.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Zbiera repertuar Heliosa Gdynia i GCF, dokleja oceny z Filmwebu i Metacritic, zapisuje dane dla strony.
+// Zbiera repertuar Heliosa Gdynia i GCF, dokleja oceny z serwisów filmowych, zapisuje dane dla strony.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,7 @@ const OUT = path.join(PUBLIC, 'data/repertoire.json');
 const CACHE_DIR = path.join(ROOT, 'data');
 const FW_CACHE = path.join(CACHE_DIR, 'filmweb-cache.json');
 const MC_CACHE = path.join(CACHE_DIR, 'metacritic-cache.json');
+const RT_CACHE = path.join(CACHE_DIR, 'rottentomatoes-cache.json');
 const HISTORY = path.join(CACHE_DIR, 'history.json');
 
 const log = (...a) => console.log(...a);
@@ -51,17 +52,19 @@ async function main() {
   }
   if (!previous.value && sources.every((s) => s.status === 'empty')) throw new Error('Żadne kino nie podało repertuaru i nie ma poprzednich danych.');
 
-  const { out, filmwebCache, metacriticCache, history } = await buildRepertoire({
+  const { out, filmwebCache, metacriticCache, rottenTomatoesCache, history } = await buildRepertoire({
     helios: helios.data,
     gcf: gcf.data,
     filmwebCache: await readJson(FW_CACHE, {}),
     metacriticCache: await readJson(MC_CACHE, {}),
+    rottenTomatoesCache: await readJson(RT_CACHE, {}),
     history: await readJson(HISTORY, {}),
     today,
     log,
   });
   await writeJson(FW_CACHE, filmwebCache, true);
   await writeJson(MC_CACHE, metacriticCache, true);
+  await writeJson(RT_CACHE, rottenTomatoesCache, true);
   await writeJson(HISTORY, history, true);
 
   await localizeImages([...out.films, ...out.upcoming], PUBLIC, log);

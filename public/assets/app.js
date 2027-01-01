@@ -117,8 +117,15 @@ function filmPass(f) {
   if (S.q && !norm(S.q).split(/\s+/).every((w) => f._q.includes(w))) return false;
   return true;
 }
-/** Ocena do sortowania: Filmweb, a gdy jest wyłączony w Ustawieniach – Metacritic. */
-const sortRate = (f) => (shown('fw') ? f.fw?.rate : f.mc?.score) || 0;
+/** Sortuje po pierwszej widocznej ocenie, sprowadzonej do skali 0–10. */
+const sortRate = (f) => {
+  const filmweb = shown('fw') ? f.fw?.rate : null;
+  if (filmweb != null) return filmweb;
+  const rottenTomatoes = shown('rt') ? f.rt?.tomatometer ?? f.rt?.popcornmeter : null;
+  if (rottenTomatoes != null) return rottenTomatoes / 10;
+  const metacritic = shown('mc') ? f.mc?.score : null;
+  return metacritic != null ? metacritic / 10 : 0;
+};
 function visible(day = activeDay(), ignoreCinema = false) {
   const out = [];
   for (const f of FILMS) {
@@ -151,9 +158,9 @@ const filterCount = () => S.fmt.size + S.lang.size + S.tod.size + S.genres.size 
 
 /* ───────── Klocki HTML ───────── */
 const fmtRate = (r) => r.toFixed(1).replace('.', ',');
-const SOURCE_LOGOS = { fw: 'filmweb-logo.jpg', mc: 'metacritic-logo.png' };
+const SOURCE_LOGOS = { fw: 'filmweb-logo.jpg', mc: 'metacritic-logo.png', rt: 'rotten-tomatoes-logo.png' };
 const sourceLogo = (key, extraClass = '') =>
-  shown(`${key}Logo`) ? `<img class="source-logo ${extraClass}" src="assets/${SOURCE_LOGOS[key]}" alt="">` : '';
+  shown(`${key}Logo`) ? `<img class="source-logo source-logo--${key} ${extraClass}" src="assets/${SOURCE_LOGOS[key]}" alt="">` : '';
 const HEART = '<svg viewBox="0 0 24 24"><path d="M12 20.500s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.600a4.300 4.300 0 0 1 7.500 2.700c0 5.600-7.500 10.200-7.500 10.200z"/></svg>';
 const CALENDAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M12 12.500v5M9.500 15h5"/></svg>';
 const TICKET_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14.500 6v2.500M14.500 11v2M14.500 15.500V18"/></svg>';
@@ -204,6 +211,7 @@ const rateLine = (f, linked = false) => {
   const rates = [
     { key: 'fw', value: f.fw?.rate ? fmtRate(f.fw.rate) : null, name: 'Filmweb' },
     { key: 'mc', value: f.mc?.score || null, name: 'Metacritic' },
+    { key: 'rt', value: f.rt?.tomatometer != null ? `${f.rt.tomatometer}%` : f.rt?.popcornmeter != null ? `${f.rt.popcornmeter}%` : null, name: 'Rotten Tomatoes' },
   ].filter(({ key, value }) => shown(key) && value);
   return rates.length ? `<p class="rate">${rates.map(({ key, value, name }) => {
     const content = `${sourceLogo(key)}${value} <small>${name}</small>`;
@@ -385,7 +393,7 @@ function filtersHtml() {
 
 function renderControls() {
   $('#days').innerHTML = daysHtml(S.day);
-  $('#sort [value="rate"]').disabled = !shown('fw') && !shown('mc');
+  $('#sort [value="rate"]').disabled = !shown('fw') && !shown('mc') && !shown('rt');
   $('#sort').value = S.sort;
 }
 function repertoireCalendar(day, list) {
@@ -628,8 +636,8 @@ function renderSettings() {
     ${group('appearance', 'Wygląd', `<div class="appearance-options">${modes.map(mode).join('')}</div>
       <div class="card switches">${toggle('glass', 'Szklane menu na dole')}${toggle('hero', 'Duże kafelki polecanych filmów')}</div>`)}
     ${group('accent', 'Kolor przycisków', accentHtml())}
-    ${group('ratings', 'Oceny', `<div class="card switches">${toggle('fw', 'Filmweb')}${toggle('mc', 'Metacritic')}</div>`)}
-    ${group('logos', 'Logotypy', `<div class="card switches">${toggle('cinemaLogos', 'Pokazuj logotypy kin')}${toggle('fwLogo', 'Pokazuj logo Filmweb')}${toggle('mcLogo', 'Pokazuj logo Metacritic')}</div>`)}
+    ${group('ratings', 'Oceny', `<div class="card switches">${toggle('fw', 'Filmweb')}${toggle('mc', 'Metacritic')}${toggle('rt', 'Rotten Tomatoes')}</div>`)}
+    ${group('logos', 'Logotypy', `<div class="card switches">${toggle('cinemaLogos', 'Pokazuj logotypy kin')}${toggle('fwLogo', 'Pokazuj logo Filmweb')}${toggle('mcLogo', 'Pokazuj logo Metacritic')}${toggle('rtLogo', 'Pokazuj logo Rotten Tomatoes')}</div>`)}
     ${group('labels', 'Etykiety i seanse', `<div class="card switches">${toggle('labels', 'Pokazuj etykiety przy filmach')}</div>
       <p class="note">Wyłącz rodzaj, a jego seanse znikną z repertuaru.</p>
       <div class="label-cinema-filter" role="group" aria-label="Etykiety kina">
@@ -665,7 +673,7 @@ function toggleSetting(btn) {
   applyGlass();
   // filtr i sortowanie nie mogą działać według ocen, których nie widać
   if (!shown('fw')) S.minRate = 0;
-  if (!shown('fw') && !shown('mc') && S.sort === 'rate') store.set('sort', (S.sort = 'pop'));
+  if (!shown('fw') && !shown('mc') && !shown('rt') && S.sort === 'rate') store.set('sort', (S.sort = 'pop'));
   refreshRepertoirePreview();
 }
 
@@ -692,8 +700,8 @@ function dataSettingsHtml() {
   return `<div class="settings-data-details">
     <p class="note" role="status">${dataStatus()}</p>
     ${(DATA.sources || []).map(sourceStatus).join('')}
-    <span><b>${st.films}</b> tytułów · <b>${nf.format(st.screenings)}</b> seansów · oceny Filmweb dla <b>${st.filmweb.matched}</b>, Metacritic dla <b>${st.metacritic?.matched || 0}</b> pozycji</span>
-    <span>Źródła: <a href="https://helios.pl" target="_blank" rel="noopener">helios.pl</a>, <a href="https://gcf.org.pl/kino-studyjne/" target="_blank" rel="noopener">gcf.org.pl</a>, <a href="https://www.filmweb.pl" target="_blank" rel="noopener">filmweb.pl</a>, <a href="https://www.metacritic.com" target="_blank" rel="noopener">metacritic.com</a>. Godziny mogą się zmienić — przed wyjściem sprawdź stronę kina.</span></div>`;
+    <span><b>${st.films}</b> tytułów · <b>${nf.format(st.screenings)}</b> seansów · oceny Filmweb dla <b>${st.filmweb.matched}</b>, Metacritic dla <b>${st.metacritic?.matched || 0}</b>, Rotten Tomatoes dla <b>${st.rottenTomatoes?.matched || 0}</b> pozycji</span>
+    <span>Źródła: <a href="https://helios.pl" target="_blank" rel="noopener">helios.pl</a>, <a href="https://gcf.org.pl/kino-studyjne/" target="_blank" rel="noopener">gcf.org.pl</a>, <a href="https://www.filmweb.pl" target="_blank" rel="noopener">filmweb.pl</a>, <a href="https://www.metacritic.com" target="_blank" rel="noopener">metacritic.com</a>, <a href="https://www.rottentomatoes.com" target="_blank" rel="noopener">rottentomatoes.com</a>. Godziny mogą się zmienić — przed wyjściem sprawdź stronę kina.</span></div>`;
 }
 function renderSettingsData() {
   const content = $('#settings-data');
@@ -762,11 +770,24 @@ function metacriticHtml(mc) {
       ${factCell('Użytkownicy', mc.user ? fmtRate(mc.user) : 'Brak', mc.user ? `${nf.format(mc.userCount)} ${plural(mc.userCount, 'ocena', 'oceny', 'ocen')}` : 'jeszcze bez ocen')}
     </div>${mc.split ? histHtml('Recenzje krytyków', ['Pozytywne', 'Mieszane', 'Negatywne'].map((name, i) => [`${name} ${mc.split[i]}`, mc.split[i]])) : ''}`;
 }
+function rottenTomatoesHtml(rt) {
+  if (!rt) return '<p class="note">Nie znaleziono tego tytułu w Rotten Tomatoes.</p>';
+  const criticsCount = rt.criticsCount
+    ? `${nf.format(rt.criticsCount)} ${plural(rt.criticsCount, 'recenzja krytyka', 'recenzje krytyków', 'recenzji krytyków')}`
+    : 'jeszcze bez recenzji krytyków';
+  const audienceCount = rt.audienceCount != null
+    ? `${nf.format(rt.audienceCount)}${rt.audienceCountPlus ? '+' : ''} ${plural(rt.audienceCount, 'zweryfikowana ocena widza', 'zweryfikowane oceny widzów', 'zweryfikowanych ocen widzów')}`
+    : 'jeszcze bez ocen widzów';
+  return `<div class="facts">
+      ${factCell('Tomatometer', rt.tomatometer != null ? `${rt.tomatometer}%` : 'Brak', criticsCount)}
+      ${factCell('Popcornmeter', rt.popcornmeter != null ? `${rt.popcornmeter}%` : 'Brak', audienceCount)}
+    </div>`;
+}
 function scoresHtml(f) {
-  const sources = [['fw', 'Filmweb', filmwebHtml], ['mc', 'Metacritic', metacriticHtml]].filter(([key]) => shown(key));
+  const sources = [['fw', 'Filmweb', filmwebHtml], ['mc', 'Metacritic', metacriticHtml], ['rt', 'Rotten Tomatoes', rottenTomatoesHtml]].filter(([key]) => shown(key));
   const found = sources.some(([key]) => f[key]);
   if (!sources.length || (!found && f.kind === 'wydarzenie')) return '';
-  if (!found && sources.length > 1) return `<details class="sec detail-section" open><summary><h2>Oceny</h2></summary><p class="note score-not-found"><span>${sourceLogo('fw')}Filmweb</span><span>${sourceLogo('mc')}Metacritic</span> — nie znaleziono tego tytułu.</p></details>`;
+  if (!found && sources.length > 1) return `<details class="sec detail-section" open><summary><h2>Oceny</h2></summary><p class="note score-not-found">${sources.map(([key, name]) => `<span>${sourceLogo(key)}${name}</span>`).join('')} — nie znaleziono tego tytułu.</p></details>`;
   const tabs = sources.map(([key, name], i) => `<button class="option" data-rates="${i}" aria-pressed="${!i}">${sourceLogo(key)}${name}</button>`).join('');
   return `<details class="sec detail-section" open><summary><h2>Oceny</h2></summary>${sources.length > 1 ? `<div class="options">${tabs}</div>` : ''}
     <div class="rates" id="rates">${sources.map(([key, name, html]) => {

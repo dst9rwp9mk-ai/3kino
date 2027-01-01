@@ -260,6 +260,11 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .rate { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 8px; font-weight: 600; }
 .rate__item { display: inline-flex; align-items: center; gap: 5px; }
 .source-logo { flex: none; width: 20px; height: 20px; border-radius: 4px; object-fit: contain; }
+.source-logo--rt { width: 62px; height: 20px; border-radius: 0; }
+[data-theme='light'] .source-logo--rt, [data-theme='sepia'] .source-logo--rt { filter: invert(1); }
+@media (prefers-color-scheme: light) {
+  [data-theme='system'] .source-logo--rt { filter: invert(1); }
+}
 .source-logo--link { width: 36px; height: 36px; border-radius: 9px; }
 .rate__item { color: inherit; text-decoration: none; }
 .hero .rate { padding: 0 16px; }

@@ -2,6 +2,7 @@
 import { norm, slugify, surnames, uniq, nowWarsaw } from './util.js';
 import { enrichWithFilmweb } from './filmweb.js';
 import { enrichWithMetacritic } from './metacritic.js';
+import { enrichWithRottenTomatoes } from './rottentomatoes.js';
 
 const GENRE_ALIASES = { 'sci-fi': 'science fiction', 'animacja': 'animowany', 'familiny': 'familijny', 'dokument': 'dokumentalny', 'film-noir': 'noir', 'muzyczny': 'musical', 'kryminalny': 'kryminał', 'komedia rom.': 'komedia romantyczna', 'biografia': 'biograficzny' };
 const normGenres = (list) => uniq((list || []).map((g) => g.trim().toLowerCase()).map((g) => GENRE_ALIASES[g] || g)).filter((g) => g && g !== 'różne');
@@ -201,10 +202,10 @@ function finalizeFilm(f, today, history) {
 
 /**
  * Składa repertuar z pobranych źródeł: scalanie filmów, identyfikatory, zapowiedzi,
- * oceny Filmwebu i Metacritic, „grane od / do kiedy”.
+ * oceny Filmwebu, Metacritic i Rotten Tomatoes, „grane od / do kiedy”.
  * Zwraca gotowy obiekt strony wraz z odświeżonymi pamięciami (Filmweb, Metacritic, historia).
  */
-export async function buildRepertoire({ helios: h, gcf: g, filmwebCache = {}, metacriticCache = {}, history = {}, today, log = () => {} }) {
+export async function buildRepertoire({ helios: h, gcf: g, filmwebCache = {}, metacriticCache = {}, rottenTomatoesCache = {}, history = {}, today, log = () => {} }) {
   const { films, upcoming } = unify(h, g);
 
   // identyfikatory
@@ -245,6 +246,7 @@ export async function buildRepertoire({ helios: h, gcf: g, filmwebCache = {}, me
   }
   // po Filmwebie, bo stamtąd pochodzi tytuł międzynarodowy
   const mcStats = await enrichWithMetacritic(rated, metacriticCache, today, log);
+  const rottenTomatoesStats = await enrichWithRottenTomatoes(rated, rottenTomatoesCache, today, log);
 
   for (const f of films) finalizeFilm(f, today, history);
   for (const u of standalone) finalizeFilm(u, today, history);
@@ -276,11 +278,12 @@ export async function buildRepertoire({ helios: h, gcf: g, filmwebCache = {}, me
       upcoming: upcomingOut.length,
       filmweb: fwStats,
       metacritic: mcStats,
+      rottenTomatoes: rottenTomatoesStats,
       perCinema: Object.fromEntries([...h.cinemas, ...g.cinemas].map((c) => [c.id, films.reduce((n, f) => n + f.screenings.filter((s) => s.c === c.id).length, 0)])),
     },
     cinemas: [...h.cinemas, ...g.cinemas],
     films: films.sort((a, b) => b.screenings.length - a.screenings.length),
     upcoming: upcomingOut,
   };
-  return { out, filmwebCache, metacriticCache, history };
+  return { out, filmwebCache, metacriticCache, rottenTomatoesCache, history };
 }
