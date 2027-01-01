@@ -21,8 +21,9 @@ Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Helios
 - **Filtry** — panel z dolnego menu: pora dnia, wersja językowa, format (2D/3D/IMAX/Dream/Atmos),
   minimalna ocena, rodzaj, ulubione, gatunek.
 - **Premiery** — lista albo kalendarz miesięczny z plakatami, z liczbą osób, które chcą zobaczyć film.
-- **Karta filmu** — oceny Filmweb i Metacritic z odnośnikami i logotypami, opis, zwiastun, data premiery,
-  data premiery, liczba dni i tygodni wyświetlania oraz pełna data ostatnich zaplanowanych seansów.
+- **Karta filmu** — oceny Filmweb i Metacritic z odnośnikami i logotypami, opis, zwiastun, polska premiera kinowa
+  z Filmwebu (oraz osobno informacyjna premiera światowa), liczba dni i tygodni wyświetlania oraz pełna data
+  ostatnich seansów.
 - **Dodaj do kalendarza** — wybór dnia, godziny i kina, zapis seansu w Biletach oraz plik `.ics` z tytułem,
   adresem kina i czasem trwania, który można otworzyć w Kalendarzu na iPhonie.
 - **Dodaj do Biletów** — zapisuje wybrany seans w aplikacji bez tworzenia wydarzenia w kalendarzu.
@@ -62,7 +63,7 @@ Skrót na iPhonie: otwórz adres strony w Safari, stuknij Udostępnij, potem „
 
 Strona prosi serwer o świeży repertuar przy każdym otwarciu i po powrocie do niej; w Ustawieniach jest też
 przycisk „Odśwież dane z kin”. Poprzedni repertuar zostaje na ekranie, aż nowy będzie gotowy (zwykle około pół minuty).
-Serwer pobiera dane najwyżej raz na 5 minut, a oceny Filmwebu i Metacritic raz dziennie.
+Serwer pobiera dane najwyżej raz na 5 minut, a oceny i daty premier Filmwebu oraz oceny Metacritic raz dziennie.
 
 Dane można też pobierać bez otwierania strony:
 
@@ -88,7 +89,7 @@ inny adres: zmienna `SITE_URL`). Skrypt kończy się błędem tylko wtedy, gdy p
 |---------|----------------------------------------------------------------------|---------------------------|
 | Helios  | API `api.helios.pl/api/v1` — to samo, z którego korzysta helios.pl   | `scripts/lib/helios.js` |
 | GCF     | parsowanie stron `gcf.org.pl/kino-studyjne` (lista, strony filmów, dni) | `scripts/lib/gcf.js` |
-| Filmweb | `filmweb.pl/api/v1` — wyszukanie tytułu, potem oceny                 | `scripts/lib/filmweb.js` |
+| Filmweb | `filmweb.pl/api/v1` — wyszukanie i oceny; strona filmu — daty premier | `scripts/lib/filmweb.js` |
 | Metacritic | `backend.metacritic.com` — tytuł międzynarodowy i rok, potem oceny | `scripts/lib/metacritic.js` |
 
 Scalanie (`scripts/lib/build.js`): ten sam film z różnych kin łączony jest po tytule i reżyserze,
@@ -100,7 +101,9 @@ Dwie rzeczy, o których warto wiedzieć:
 
 - **„Do kiedy grane”** to data ostatniego ogłoszonego seansu, a nie koniec wyświetlania —
   kina publikują repertuar z mniej więcej tygodniowym wyprzedzeniem.
-- **„Od kiedy grane”** dla tytułów bez daty premiery liczy się od pierwszego seansu, który zobaczył scraper.
+- Etykiety „Premiera” i „Nowość” są wyliczane względem polskiej premiery kinowej i daty danego seansu.
+- **„Od kiedy grane”** liczy się od polskiej premiery kinowej, jeśli już minęła; w pozostałych przypadkach
+  od pierwszego seansu, który zobaczył scraper.
 
 ## Struktura
 

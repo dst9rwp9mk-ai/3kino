@@ -1,5 +1,5 @@
 // Filmweb – dopasowanie tytułu do bazy i pobranie ocen (publiczne API używane przez filmweb.pl).
-import { getJson, pMap, norm, surnames, clean, uniq, sleep } from './util.js';
+import { getJson, getText, pMap, norm, surnames, clean, uniq, sleep } from './util.js';
 
 const FW = 'https://www.filmweb.pl/api/v1';
 const IMG = 'https://fwcdn.pl';
@@ -80,6 +80,39 @@ function filmwebUrl(p, id) {
 }
 
 const sized = (path, size) => (path ? path.replace('$', size) : null);
+function dateFromInt(value) {
+  const match = /^(\d{4})(\d{2})(\d{2})$/.exec(String(value || ''));
+  if (!match) return null;
+  const date = `${match[1]}-${match[2]}-${match[3]}`;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : null;
+}
+export function parseFilmReleaseDates(page) {
+  const source = /(?:window\.)?IRI\.setSource\(['"]filmDates['"],\s*\{([\s\S]*?)\}\)/.exec(page)?.[1];
+  if (!source) return null;
+  const field = (name) => new RegExp(`\\b${name}\\s*:\\s*\\{([^}]*)\\}`).exec(source)?.[1] || '';
+  const countryDate = field('countryPublicReleaseDate');
+  const polishPremiereDate = /\bcountry\s*:\s*["']PL["']/.test(countryDate)
+    ? dateFromInt(/\bdateInt\s*:\s*(\d{8})\b/.exec(countryDate)?.[1])
+    : null;
+  const worldPremiereDate = dateFromInt(/\bdateInt\s*:\s*(\d{8})\b/.exec(field('worldReleaseDate'))?.[1]);
+  return { polishPremiereDate, worldPremiereDate };
+}
+async function releaseDates(id, previewData, cache, today, title) {
+  const previous = cache.dates[id];
+  if (previous?.at === today) return previous;
+  try {
+    const page = await getText(filmwebUrl(previewData, id), { retries: 2 });
+    const parsedDates = parseFilmReleaseDates(page);
+    if (!parsedDates) throw new Error('brak danych filmDates na stronie filmu');
+    const dates = { ...parsedDates, at: today };
+    cache.dates[id] = dates;
+    return dates;
+  } catch (error) {
+    console.warn(`  ! Filmweb daty premier ${title}: ${error.message} (zostają poprzednie)`);
+    return previous || null;
+  }
+}
 
 /**
  * Dla każdej pozycji szuka filmu w Filmwebie i dokleja `fw` (oceny) oraz `fwMeta` (dane uzupełniające).
@@ -89,6 +122,7 @@ export async function enrichWithFilmweb(items, cache, today, log = console.log) 
   cache.match ||= {};
   cache.preview ||= {};
   cache.rating ||= {};
+  cache.dates ||= {};
   let matched = 0;
 
   await pMap(
@@ -104,6 +138,9 @@ export async function enrichWithFilmweb(items, cache, today, log = console.log) 
       if (!m.id) return;
       const p = await preview(m.id, cache);
       if (!p) return;
+      const dates = await releaseDates(m.id, p, cache, today, item.title);
+      item.polishPremiereDate = dates?.polishPremiereDate || null;
+      item.worldPremiereDate = dates?.worldPremiereDate || null;
 
       let rating = cache.rating[m.id];
       // repertuar odświeża się przy każdym otwarciu strony, oceny wystarczą raz dziennie
@@ -148,6 +185,7 @@ export async function enrichWithFilmweb(items, cache, today, log = console.log) 
   // sprzątanie podglądów, których już nikt nie używa
   const used = new Set(Object.values(cache.match).map((m) => String(m.id)));
   for (const id of Object.keys(cache.preview)) if (!used.has(id)) delete cache.preview[id];
+  for (const id of Object.keys(cache.dates)) if (!used.has(id)) delete cache.dates[id];
 
   log(`  Filmweb: dopasowano ${matched} z ${items.length}`);
   return { matched, total: items.length };

@@ -167,13 +167,14 @@ const tagBadges = (tags) => tags
     (name !== 'IMAX' || shown('label:tech')))
   .map((t) => badge(labelKind(t), t))
   .filter(Boolean);
-/** Etykieta wynikająca z daty premiery: [rodzaj, nazwa] albo null. */
+/** Etykieta względem polskiej premiery kinowej i daty danego seansu. */
 function statusOf(f, day) {
-  if (!f.premiereDate) return null;
-  const d = diffDays(f.premiereDate, TODAY);
-  if (day && day !== 'all' && f.premiereDate === day) return ['premiere', 'Premiera'];
+  if (!f.polishPremiereDate) return null;
+  const screeningDay = day && day !== 'all' ? day : TODAY;
+  const d = diffDays(f.polishPremiereDate, screeningDay);
+  if (f.polishPremiereDate === screeningDay) return ['premiere', 'Premiera'];
   if (d < 0) return ['premiere', 'Przedpremiera'];
-  if (d <= 7 && f.kind === 'film' && (f.year || 0) >= +TODAY.slice(0, 4) - 1) return ['new', 'Nowość'];
+  if (d <= 6 && f.kind === 'film') return ['new', 'Nowość'];
   return null;
 }
 const statusBadge = (f, day) => badge(...(statusOf(f, day) || ['', '']));
@@ -809,8 +810,9 @@ function sheetHtml(f) {
   const hasShows = !!f.sc?.length;
   const cinemas = hasShows ? new Set(f.sc.map((s) => s.c)).size : 0;
   const firstShow = f.firstShow || f.sc?.[0]?.t.slice(0, 10);
-  const premiereDate = f.premiereDate || firstShow;
-  const screenStart = firstShow || f.premiereDate;
+  const premiereDate = f.polishPremiereDate;
+  const worldPremiereDate = f.worldPremiereDate;
+  const screenStart = firstShow || premiereDate;
   const facts = [f.year, f.duration && `${f.duration} min`, ...(f.genres || []).slice(0, 4), f.age ? `od ${f.age} lat` : null, f.country].filter(Boolean);
   const langs = hasShows ? [...new Set(f.sc.map((s) => s.lang).filter(Boolean))].map((l) => LANG_LABEL[l]) : [];
   const techs = hasShows ? [...new Set(f.sc.flatMap((s) => [s.fmt === '3D' ? '3D' : null, ...(s.tech || [])]).filter(Boolean))] : [];
@@ -819,7 +821,10 @@ function sheetHtml(f) {
   const badges = statusBadge(f) + tagBadges(f.tags || []).join('') + techs.map((t) => badge('tech', t)).join('');
   const run = [];
   if (premiereDate) {
-    run.push(['Premiera filmu', fullDate(premiereDate), '']);
+    run.push(['Polska premiera kinowa', fullDate(premiereDate), '']);
+  }
+  if (worldPremiereDate && worldPremiereDate !== premiereDate) {
+    run.push(['Światowa premiera', fullDate(worldPremiereDate), '']);
   }
   if (screenStart) {
     const screenDays = diffDays(screenStart, TODAY);

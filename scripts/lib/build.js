@@ -191,8 +191,8 @@ function finalizeFilm(f, today, history) {
     const hist = (history[f.id] ||= { firstSeen: today, firstShow: firstScheduled });
     if (firstScheduled < hist.firstShow) hist.firstShow = firstScheduled;
     hist.lastSeen = today;
-    // „grane od”: data premiery, jeśli już minęła; inaczej najwcześniejszy seans, jaki kiedykolwiek widzieliśmy
-    f.firstShow = f.premiereDate && f.premiereDate <= hist.firstShow ? f.premiereDate : hist.firstShow;
+    // „grane od”: polska premiera kinowa, jeśli już minęła; inaczej najwcześniejszy seans z historii
+    f.firstShow = f.polishPremiereDate && f.polishPremiereDate <= hist.firstShow ? f.polishPremiereDate : hist.firstShow;
   }
   delete f.isEvent;
   if (!f.parts) delete f.parts;
