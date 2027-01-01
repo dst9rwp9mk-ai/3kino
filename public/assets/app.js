@@ -165,7 +165,7 @@ const filterCount = () => S.fmt.size + S.lang.size + S.tod.size + S.genres.size 
 
 /* ───────── Klocki HTML ───────── */
 const fmtRate = (r) => r.toFixed(1).replace('.', ',');
-const SOURCE_LOGOS = { fw: 'filmweb-logo.jpg', mc: 'metacritic-logo.png' };
+const SOURCE_LOGOS = { fw: 'filmweb-logo.png', mc: 'metacritic-logo.png' };
 const sourceLogo = (key, extraClass = '') =>
   key !== 'rt' && shown(`${key}Logo`) ? `<img class="source-logo source-logo--${key} ${extraClass}" src="assets/${SOURCE_LOGOS[key]}" alt="">` : '';
 const RT_ICON_ASSETS = {
