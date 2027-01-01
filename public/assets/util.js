@@ -22,6 +22,13 @@ export const store = {
     } catch {}
   },
 };
+/** Podmienia zawartość tylko wtedy, gdy HTML się zmienił: bez zbędnego przerysowania i ponownego wczytywania plakatów. */
+const rendered = new WeakMap();
+export function setHtml(el, html) {
+  if (rendered.get(el) === html) return;
+  rendered.set(el, html);
+  el.innerHTML = html;
+}
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* ───────── Daty (wszystko jako napisy „YYYY-MM-DD” w czasie warszawskim) ───────── */
 export const WD = ['nd', 'pon', 'wt', 'śr', 'czw', 'pt', 'sob'];

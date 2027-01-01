@@ -1,5 +1,5 @@
 // Bilety: wybrane seanse zapamiętane na urządzeniu razem z danymi potrzebnymi po zniknięciu filmu z repertuaru.
-import { NOW, TODAY, MON_GEN, WD_LONG, addDays, dayLong, esc, parts, plural, store, utc } from './util.js';
+import { $, $$, NOW, TODAY, MON_GEN, WD_LONG, addDays, dayLong, esc, parts, plural, setHtml, store, utc } from './util.js';
 
 let tickets = store.get('tickets', []);
 if (!Array.isArray(tickets)) tickets = [];
@@ -299,40 +299,25 @@ function monthsView(list, isListed, showInfoFor) {
   }
   return `<div class="ticket-months" id="ticket-months">
     ${[...months].sort(([a], [b]) => b.localeCompare(a)).map(([month, entries]) => `
-      <section class="sec ticket-month-group" data-ticket-month="${month}">
+      <section class="sec ticket-month-group" data-month-group="${month}">
         <h2>${esc(monthName(month))}<small>${entries.length} ${plural(entries.length, 'seans', 'seanse', 'seansów')}</small></h2>
         ${cards(entries, isListed, showInfoFor)}
       </section>`).join('')}
   </div>`;
 }
 
-export function setupTicketMonthsSticky() {
-  const sticky = document.querySelector('#ticket-month-sticky');
-  const root = document.querySelector('#ticket-months');
-  if (!sticky || !root) return;
-  const update = () => {
-    const controls = document.querySelector('.ticket-controls--sticky');
-    if (controls) sticky.style.top = `${Math.ceil(controls.getBoundingClientRect().height)}px`;
-    const threshold = controls ? controls.getBoundingClientRect().bottom : 100;
-    const sections = [...root.querySelectorAll('[data-ticket-month]')];
-    let current = null;
-    for (const section of sections) {
-      if (section.getBoundingClientRect().top <= threshold) current = section;
-    }
-    if (!current) {
-      sticky.hidden = true;
-      return;
-    }
-    sticky.hidden = false;
-    const title = current.querySelector('h2');
-    if (!title) return;
-    const name = title.childNodes[0].textContent.trim();
-    const count = title.querySelector('small')?.textContent.trim() || '';
-    sticky.innerHTML = `<b>${name}</b><span>${count}</span>`;
-  };
-  addEventListener('scroll', update, { passive: true });
-  addEventListener('resize', update);
-  update();
+/** Pasek z nazwą miesiąca pod przyciskami widoku; wywoływany po renderowaniu oraz przy przewijaniu i zmianie rozmiaru. */
+export function updateTicketMonthsSticky() {
+  const sticky = $('#ticket-month-sticky');
+  const controls = $('.ticket-controls--sticky');
+  if (!sticky || !controls) return;
+  const { height, bottom } = controls.getBoundingClientRect();
+  const current = $$('#ticket-months [data-month-group]').filter((section) => section.getBoundingClientRect().top <= bottom).at(-1);
+  sticky.hidden = !current;
+  if (!current) return;
+  sticky.style.top = `calc(var(--safe-t) + ${Math.ceil(height)}px)`;
+  const title = $('h2', current);
+  setHtml(sticky, `<b>${esc(title.firstChild.textContent)}</b><span>${esc($('small', title).textContent)}</span>`);
 }
 
 export function ticketsHtml({ showWatched, isListed, showInfoFor }) {

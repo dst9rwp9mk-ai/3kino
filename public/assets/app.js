@@ -3,8 +3,8 @@ import { accentHtml, applyAccent, bindWheel, setAccent } from './accent.js';
 import { EXACT_LABELS, LABELS, exactLabelKey, labelKind } from './labels.js';
 import { premiereCalendar } from './premieres.js';
 import { filterBySelectedCinemas } from './screenings.js';
-import { addTicket, exportTickets, getTicketPoster, hasTicket, importTickets, removeTicket, setTicketDay, setTicketMonth, setTicketView, setWatched, setupTicketMonthsSticky, ticketKey, ticketsHtml, toggleTicketStats } from './tickets.js';
-import { $, $$, MON, MON_GEN, NOW, TODAY, WD_LONG, addDays, dayLong, dayShort, diffDays, esc, img, mins, nf, norm, nowWarsaw, parts, plural, reduced, relDay, store, tick } from './util.js';
+import { addTicket, exportTickets, getTicketPoster, hasTicket, importTickets, removeTicket, setTicketDay, setTicketMonth, setTicketView, setWatched, ticketKey, ticketsHtml, toggleTicketStats, updateTicketMonthsSticky } from './tickets.js';
+import { $, $$, MON, MON_GEN, NOW, TODAY, WD_LONG, addDays, dayLong, dayShort, diffDays, esc, img, mins, nf, norm, nowWarsaw, parts, plural, reduced, relDay, setHtml, store, tick } from './util.js';
 
 /* ───────── Stan ───────── */
 const S = {
@@ -120,13 +120,14 @@ function screeningPass(s, day, ignoreCinema = false) {
   }
   return true;
 }
-function filmPass(f) {
+function filmPass(f, words) {
   if (S.kind !== 'all' && f.kind !== S.kind) return false;
   if (S.favOnly && !S.favs.has(f.id)) return false;
   if (S.genres.size && !(f.genres || []).some((g) => S.genres.has(g))) return false;
-  if (S.q && !norm(S.q).split(/\s+/).every((w) => f._q.includes(w))) return false;
-  return true;
+  return words.every((w) => f._q.includes(w));
 }
+const queryWords = () => norm(S.q).split(/\s+/).filter(Boolean);
+const byTitle = new Intl.Collator('pl');
 /** Sortuje po pierwszej widocznej ocenie, sprowadzonej do skali 0–10. */
 const sortRate = (f) => {
   for (const key of ['fw', 'rt', 'mc']) {
@@ -137,8 +138,9 @@ const sortRate = (f) => {
 };
 function visible(day = activeDay(), ignoreCinema = false) {
   const out = [];
+  const words = queryWords();
   for (const f of FILMS) {
-    if (!filmPass(f)) continue;
+    if (!filmPass(f, words)) continue;
     const shows = f.sc.filter((s) =>
       screeningPass(s, day, ignoreCinema) &&
       !isHidden(s) &&
@@ -151,13 +153,14 @@ function visible(day = activeDay(), ignoreCinema = false) {
     rate: (a, b) => sortRate(b.f) - sortRate(a.f) || b.shows.length - a.shows.length,
     next: (a, b) => (a.shows[0].t < b.shows[0].t ? -1 : a.shows[0].t > b.shows[0].t ? 1 : 0),
     new: (a, b) => (b.f.premiereDate || '0').localeCompare(a.f.premiereDate || '0') || b.shows.length - a.shows.length,
-    az: (a, b) => a.f.title.localeCompare(b.f.title, 'pl'),
+    az: (a, b) => byTitle.compare(a.f.title, b.f.title),
   }[S.sort];
   return out.sort(cmp);
 }
 /** Seanse, które pasują do filtrów, ale ukrywa je etykieta wyłączona w Ustawieniach. */
 function hiddenNotice(day) {
-  const off = FILMS.filter(filmPass).flatMap((f) => f.sc.filter((s) => screeningPass(s, day)).map(offKinds)).filter((k) => k.length);
+  const words = queryWords();
+  const off = FILMS.filter((f) => filmPass(f, words)).flatMap((f) => f.sc.filter((s) => screeningPass(s, day)).map(offKinds)).filter((k) => k.length);
   if (!off.length) return '';
   const kinds = new Set(off.flat());
   const names = LABELS.filter(([kind]) => kinds.has(kind)).map(([, name]) => name);
@@ -393,6 +396,12 @@ function miniCinemasHtml() {
   const mini = (id, short, label, on) => `<button class="mini" data-cinema="${id}" aria-pressed="${on}" aria-label="${esc(label)}">${cinemaIcon(id)}<span>${esc(short)}</span></button>`;
   return mini('all', 'Kina', 'Wszystkie kina', !S.cinemas.size) + DATA.cinemas.map((c) => mini(c.id, shortCinema(c.id).split(' ')[0], shortCinema(c.id), S.cinemas.has(c.id))).join('');
 }
+/** Gdy duże kafelki kin odjadą nad krawędź, przyklejony pasek pokazuje małe. */
+function updateStuckBar() {
+  if (S.view !== 'repertuar') return;
+  const bar = $('#bar');
+  bar.classList.toggle('is-stuck', bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1);
+}
 /** Po zmianie dnia, kina albo hasła z przyklejonego paska pokazujemy początek nowej listy. */
 function toResults() {
   if ($('#bar').classList.contains('is-stuck')) $('#summary').scrollIntoView();
@@ -448,7 +457,8 @@ function filtersHtml() {
 }
 
 function renderControls() {
-  $('#days').innerHTML = daysHtml(S.day);
+  setHtml($('#days'), daysHtml(S.day));
+  $('#q-clear').hidden = !$('#q').value;
   $('#sort [value="rate"]').disabled = !shown('fw') && !shown('mc') && !shown('rt');
   $('#sort').value = S.sort;
 }
@@ -503,8 +513,8 @@ function renderResults() {
   const list = visible(day);
   const total = list.reduce((n, x) => n + x.shows.length, 0);
   const n = filterCount();
-  $('#cinemas').innerHTML = cinemaTilesHtml(day);
-  $('#minis').innerHTML = miniCinemasHtml();
+  setHtml($('#cinemas'), cinemaTilesHtml(day));
+  setHtml($('#minis'), miniCinemasHtml());
   $('#sort-label').textContent = SORT_LABEL[S.sort];
   const layout = LAYOUTS.find(([key]) => key === S.layout) || LAYOUTS[0];
   $('#layout-label').textContent = layout[1];
@@ -514,16 +524,16 @@ function renderResults() {
   $('#filters-n').textContent = n;
   $('#filters-show').textContent = list.length ? `Pokaż ${showCount(total)}` : 'Brak pasujących seansów';
   renderHero(S.q || n || !shown('hero') ? [] : list);
-  $('#summary').innerHTML = `<h2>${S.q ? `Wyniki dla „${esc(S.q)}”` : day === 'all' ? 'Wszystkie dni' : esc(dayLong(day))}</h2><p>${titles(list.length)}, ${showCount(total)}${S.q ? ' we wszystkich dniach' : ''}</p>${hiddenNotice(day)}`;
+  setHtml($('#summary'), `<h2>${S.q ? `Wyniki dla „${esc(S.q)}”` : day === 'all' ? 'Wszystkie dni' : esc(dayLong(day))}</h2><p>${titles(list.length)}, ${showCount(total)}${S.q ? ' we wszystkich dniach' : ''}</p>${hiddenNotice(day)}`);
   const root = $('#results');
   root.dataset.layout = S.layout;
-  if (S.layout === 'calendar') root.innerHTML = repertoireCalendar(day, list);
-  else if (S.layout === 'list') root.innerHTML = list.length
-    ? `<div class="seans-list">${list.map((x) => screeningList(x, day)).join('')}</div>`
-    : `<div class="empty"><h3>Nic tu nie gra</h3><p>Żaden seans nie pasuje do wybranych filtrów${day !== 'all' ? ' w tym dniu' : ''}.</p><button class="btn btn--p btn--wide" id="reset-all">Pokaż wszystko</button></div>`;
-  else root.innerHTML = list.length
-    ? list.map((x) => (S.layout === 'grid' ? filmTile(x, day) : filmCard(x, day))).join('')
-    : `<div class="empty"><h3>Nic tu nie gra</h3><p>Żaden seans nie pasuje do wybranych filtrów${day !== 'all' ? ' w tym dniu' : ''}.</p><button class="btn btn--p btn--wide" id="reset-all">Pokaż wszystko</button></div>`;
+  setHtml(root, resultsHtml(list, day));
+}
+function resultsHtml(list, day) {
+  if (S.layout === 'calendar') return repertoireCalendar(day, list);
+  if (!list.length) return `<div class="empty"><h3>Nic tu nie gra</h3><p>Żaden seans nie pasuje do wybranych filtrów${day !== 'all' ? ' w tym dniu' : ''}.</p><button class="btn btn--p btn--wide" id="reset-all">Pokaż wszystko</button></div>`;
+  if (S.layout === 'list') return `<div class="seans-list">${list.map((x) => screeningList(x, day)).join('')}</div>`;
+  return list.map((x) => (S.layout === 'grid' ? filmTile(x, day) : filmCard(x, day))).join('');
 }
 
 /* ───────── Polecane: przewijany w bok rząd biletów ───────── */
@@ -535,12 +545,12 @@ function renderHero(list) {
     .slice(0, 5);
   const root = $('#hero');
   root.hidden = !picks.length;
-  root.innerHTML = picks
+  setHtml(root, picks
     .map(({ f, shows: [next] }) => `<article class="ticket">
       <div class="ticket__top" data-open="${f.id}"><div class="hero__img">${img(f.backdrop)}</div><h3>${esc(f.title)}</h3><p class="meta">${filmMeta(f)}</p>${rateLine(f)}</div>
       <div class="ticket__bottom hero__cta"><button class="btn btn--p" data-open="${f.id}"><span>Seanse i bilety<small>najbliższy ${esc(relDay(next.t.slice(0, 10)).toLowerCase())} ${next.t.slice(11)}</small></span></button>${f.trailer ? `<button class="btn" data-open="${f.id}" data-trailer="1">Zwiastun</button>` : ''}</div>
     </article>`)
-    .join('');
+    .join(''));
 }
 
 /* ───────── Widok: premiery ───────── */
@@ -560,8 +570,9 @@ function updatePremiereSticky() {
     }
   }
   meta.hidden = !passed;
-  if (!passed) return;
   const date = current.dataset.premiereDate;
+  if (!passed || meta.dataset.date === date) return;
+  meta.dataset.date = date;
   const p = parts(date);
   const d = diffDays(TODAY, date);
   meta.innerHTML = `<b>${p.day} ${MON_GEN[p.m - 1]}</b><span>${WD_LONG[p.wd]}, ${d === 1 ? 'jutro' : `za ${d} dni`}</span>`;
@@ -627,7 +638,7 @@ function renderTickets() {
       return show ? screeningInfo(show) : '';
     },
   });
-  setupTicketMonthsSticky();
+  updateTicketMonthsSticky();
 }
 
 /* ───────── Widok: ustawienia ───────── */
@@ -734,7 +745,6 @@ function setTheme(theme) {
     localStorage.setItem('trojkino:theme', theme); // bez JSON-a: czyta to też skrypt w index.html
   } catch {}
   for (const b of $$('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === theme);
-  refreshRepertoirePreview();
 }
 function toggleSetting(btn) {
   const key = btn.dataset.toggle;
@@ -993,50 +1003,36 @@ function showFilm(id, { trailer = false } = {}) {
 function hideFilm(swipeOffset = 0) {
   if (!sheet.open || sheet.classList.contains('is-closing')) return;
   $('#calendar').close();
-  const done = () => {
-    sheet.classList.remove('is-closing');
-    sheet.close();
+  closeDialog(sheet, swipeOffset, () => {
     sheet.innerHTML = '';
     document.title = 'Trójkino — repertuar kin Trójmiasta';
-  };
-  if (reduced) return done();
-  sheet.classList.remove('is-swiping', 'is-swipe-reset');
-  if (swipeOffset > 0) sheet.style.setProperty('--swipe-y', `${swipeOffset}px`);
-  sheet.classList.add('is-closing');
-  sheet.addEventListener('animationend', done, { once: true });
-  setTimeout(() => {
-    if (sheet.open && sheet.classList.contains('is-closing')) done();
-  }, 260);
+  });
 }
-function closeDialog(dialog, swipeOffset = 0) {
-  if (!dialog?.open || dialog.classList.contains('is-closing')) return;
-  if (reduced) {
+function closeDialog(dialog, swipeOffset = 0, after) {
+  if (!dialog.open || dialog.classList.contains('is-closing')) return;
+  const done = () => {
+    if (!dialog.classList.contains('is-closing')) return; // zamknięty wcześniej albo otwarty ponownie
+    dialog.classList.remove('is-closing');
     dialog.close();
-    return;
-  }
+    after?.();
+  };
   dialog.classList.remove('is-swiping', 'is-swipe-reset');
   dialog.style.setProperty('--swipe-y', `${Math.max(0, swipeOffset)}px`);
   dialog.classList.add('is-closing');
-  const done = () => {
-    dialog.classList.remove('is-closing');
-    dialog.close();
-  };
-  dialog.addEventListener('animationend', done, { once: true });
-  setTimeout(() => {
-    if (dialog.open && dialog.classList.contains('is-closing')) done();
-  }, 260);
+  if (reduced) return done();
+  setTimeout(done, 220); // tyle trwa slide-down w styles.css
 }
 function openFilm(id, opts) {
   if (!byId.has(id)) return;
   history.pushState({ tk: 1 }, '', `#film=${encodeURIComponent(id)}`);
   showFilm(id, opts);
 }
+let swipedBy = 0;
 function closeFilm(swipeOffset = 0) {
   if (history.state?.tk) {
-    sheet.style.setProperty('--swipe-y', `${Math.max(0, swipeOffset)}px`);
+    swipedBy = swipeOffset; // zamknie ją dopiero popstate
     history.back();
-  }
-  else {
+  } else {
     history.replaceState(null, '', location.pathname + location.search);
     hideFilm(swipeOffset);
   }
@@ -1044,7 +1040,8 @@ function closeFilm(swipeOffset = 0) {
 function syncFromHash() {
   const id = /^#film=(.+)$/.exec(location.hash)?.[1];
   if (id && showFilm(decodeURIComponent(id))) return;
-  hideFilm();
+  hideFilm(swipedBy);
+  swipedBy = 0;
 }
 function playTrailer(code) {
   const box = $('#sheet-hero');
@@ -1146,7 +1143,7 @@ function openCalendar(mode) {
 }
 
 /* ───────── Widoki i nawigacja ───────── */
-const RENDER = { repertuar: () => (renderControls(), renderResults()), premiery: renderPremieres, bilety: renderTickets, ustawienia: renderSettings };
+const RENDER = { repertuar: () => (renderControls(), renderResults()), premiery: renderPremieres, bilety: renderTickets };
 function setView(v) {
   if (v === 'ustawienia') {
     openSettings();
@@ -1158,8 +1155,9 @@ function setView(v) {
   for (const el of $$('.view')) el.hidden = el.id !== `view-${v}`;
   RENDER[v]();
   scrollTo(0, 0);
+  updateStuckBar();
   if (v === 'repertuar') centerSelectedDay($('#days'));
-  if (v !== 'ustawienia') store.set('view', v); // strona ma się otwierać na filmach, nie na ustawieniach
+  store.set('view', v);
 }
 const rerender = () => RENDER[S.view]();
 
@@ -1170,11 +1168,15 @@ function openFilters() {
   $('#filters').showModal();
 }
 
-function openSettings() {
+/** section: identyfikator sekcji, do której od razu przewijamy. */
+function openSettings(section) {
   renderSettings();
-  $('#settings-in').scrollTop = 0;
   $('#settings').showModal();
-  $('#filters-in').scrollTop = 0;
+  $('#settings-in').scrollTop = 0;
+  const target = section && $(`#${section}`);
+  if (!target) return;
+  target.open = true;
+  target.scrollIntoView();
 }
 
 function resetFilters(all = false) {
@@ -1213,13 +1215,16 @@ function bind() {
       startX = event.clientX;
       dragging = false;
       distance = 0;
-      dialog.setPointerCapture?.(event.pointerId);
     });
     dialog.addEventListener('pointermove', (event) => {
       if (startY === null) return;
       const dy = event.clientY - startY;
       const dx = event.clientX - startX;
-      if (!dragging && dy > 8 && dy > Math.abs(dx)) dragging = true;
+      if (!dragging && dy > 8 && dy > Math.abs(dx)) {
+        dragging = true;
+        dialog.classList.remove('is-swipe-reset');
+        dialog.setPointerCapture(event.pointerId); // dopiero teraz, bo wcześniej zabrałoby kliknięcie nagłówkom
+      }
       if (!dragging) return;
       event.preventDefault();
       distance = Math.max(0, dy);
@@ -1230,7 +1235,8 @@ function bind() {
       if (startY === null) return;
       startY = null;
       startX = null;
-      if (dragging && distance >= 80) {
+      if (!dragging) return;
+      if (distance >= 80) {
         dragging = false;
         close(distance);
         return;
@@ -1238,39 +1244,40 @@ function bind() {
       dialog.classList.remove('is-swiping');
       dialog.classList.add('is-swipe-reset');
       dialog.style.setProperty('--swipe-y', '0px');
-      setTimeout(() => dialog.classList.remove('is-swipe-reset'), 180);
       dragging = false;
       distance = 0;
     };
     dialog.addEventListener('pointerup', finish);
     dialog.addEventListener('pointercancel', () => {
-      startY = null;
-      startX = null;
-      dragging = false;
       distance = 0;
-      dialog.classList.remove('is-swiping', 'is-swipe-reset');
-      dialog.style.setProperty('--swipe-y', '0px');
+      finish();
     });
   };
-  bindSwipeToClose($('#sheet'), (distance) => closeFilm(distance));
-  bindSwipeToClose($('#filters'), (distance) => closeDialog($('#filters'), distance));
-  bindSwipeToClose($('#settings'), (distance) => closeDialog($('#settings'), distance));
-  bindSwipeToClose($('#calendar'), (distance) => closeDialog($('#calendar'), distance));
-  const updateStuckBar = () => {
-    const bar = $('#bar');
-    if (!bar) return;
-    const safeTop = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-t')) || 0;
-    bar.classList.toggle('is-stuck', bar.getBoundingClientRect().top <= safeTop + 1);
+  /** Każdy panel zamyka się tak samo: gestem, klawiszem Esc i dotknięciem tła. */
+  const bindPanel = (dialog, close) => {
+    bindSwipeToClose(dialog, close);
+    dialog.addEventListener('cancel', (e) => {
+      if (e.target !== dialog) return; // np. anulowany wybór pliku
+      e.preventDefault();
+      close();
+    });
+    dialog.addEventListener('click', (e) => {
+      const { top, left, right } = dialog.getBoundingClientRect();
+      if (e.target === dialog && (e.clientY < top || e.clientX < left || e.clientX > right)) close();
+    });
   };
-  addEventListener('scroll', () => {
+  bindPanel(sheet, closeFilm);
+  for (const id of ['filters', 'settings', 'calendar']) bindPanel($(`#${id}`), (distance) => closeDialog($(`#${id}`), distance));
+  const onScroll = () => {
     cancelAnimationFrame(stuckFrame);
     stuckFrame = requestAnimationFrame(() => {
       updateStuckBar();
       updatePremiereSticky();
+      if (S.view === 'bilety') updateTicketMonthsSticky();
     });
-  }, { passive: true });
-  addEventListener('resize', updateStuckBar);
-  updateStuckBar();
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', onScroll);
   document.addEventListener('toggle', (e) => {
     const group = e.target;
     if (!(group instanceof HTMLDetailsElement) || !group.dataset.settingsGroup) return;
@@ -1325,9 +1332,7 @@ function bind() {
     if (d.scoreType === 'audience' || d.scoreType === 'critics') return setScoreType(t);
     if (d.toggle) return toggleSetting(t);
     if (d.accent !== undefined) {
-      setAccent(d.accent === '' ? null : +d.accent);
-      refreshRepertoirePreview();
-      return;
+      return setAccent(d.accent === '' ? null : +d.accent);
     }
     if (d.ticketView) {
       setTicketView(d.ticketView);
@@ -1409,9 +1414,8 @@ function bind() {
     }
     if (d.open) return openFilm(d.open, { trailer: !!d.trailer });
     if (d.view) {
-      if (d.view === 'ustawienia') return openSettings();
-      setView(d.view);
-      return d.to && $(`#${d.to}`).scrollIntoView();
+      if (d.view === 'ustawienia') return openSettings(d.to);
+      return setView(d.view);
     }
     if (d.day) {
       if (t.closest('#cal-days')) return pickCalendarDay(d.day);
@@ -1480,14 +1484,6 @@ function bind() {
     if (file && (mode === 'merge' || mode === 'replace')) void importTicketBackup(file, mode);
   });
 
-  $('#settings').addEventListener('click', (e) => {
-    if (e.target === $('#settings')) closeDialog($('#settings'));
-  });
-  for (const id of ['filters', 'calendar']) {
-    $(`#${id}`).addEventListener('click', (e) => {
-      if (e.target === $(`#${id}`)) closeDialog($(`#${id}`));
-    });
-  }
   $('#q-clear').addEventListener('click', () => {
     $('#q').value = '';
     $('#q-clear').hidden = true;
@@ -1522,16 +1518,8 @@ function bind() {
     }
   });
 
-  sheet.addEventListener('cancel', (e) => {
-    e.preventDefault();
-    closeFilm();
-  });
-  sheet.addEventListener('click', (e) => e.target === sheet && closeFilm());
-  for (const panel of [$('#filters'), $('#calendar')]) panel.addEventListener('click', (e) => e.target === panel && panel.close());
   addEventListener('popstate', syncFromHash);
-  bindWheel($('#view-ustawienia'));
-  // duże kafelki kin zniknęły nad krawędzią, więc pasek pokazuje małe
-  new IntersectionObserver(([e]) => $('#bar').classList.toggle('is-stuck', !e.isIntersecting && e.boundingClientRect.top < 0)).observe($('#cinemas'));
+  bindWheel($('#settings'));
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
