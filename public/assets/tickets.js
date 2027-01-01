@@ -89,6 +89,7 @@ function validateImportedTicket(ticket) {
   if (typeof ticket.address !== 'string' || ticket.address.length > 1000) return false;
   if (!Number.isInteger(ticket.minutes) || ticket.minutes < 1 || ticket.minutes > 600 || typeof ticket.watched !== 'boolean') return false;
   if (ticket.poster !== undefined && ticket.poster !== null && (typeof ticket.poster !== 'string' || ticket.poster.length > 2048)) return false;
+  if (ticket.showInfo !== undefined && (typeof ticket.showInfo !== 'string' || ticket.showInfo.length > 300)) return false;
   return true;
 }
 export function importTickets(backup, mode = 'merge') {
@@ -156,24 +157,22 @@ export function toggleTicketStats() {
 }
 
 const ended = (x) => new Date(Date.parse(`${x.t}:00Z`) + x.minutes * 6e4).toISOString().slice(0, 16) < NOW;
-const ticketCinemaLogoSrc = (cinemaName) => {
-  if (!/gcf/i.test(cinemaName || '')) return 'assets/helios-mark.svg';
-  return 'assets/gcf-mark.svg';
-};
-function ticketCard(x, isListed) {
+function ticketCard(x, isListed, showInfoFor) {
   const open = isListed(x.filmId) ? `data-open="${esc(x.filmId)}"` : '';
   const key = esc(x.key);
   const date = parts(x.t.slice(0, 10));
   const fullDate = `${date.day} ${MON_GEN[date.m - 1]} ${date.y}`;
-  const cinemaKey = /gcf/i.test(x.cinema || '') ? 'gcf' : 'helios';
-  const cinemaLogoSrc = ticketCinemaLogoSrc(x.cinema);
-  const cinemaLogo = `<img class="ticket-cinema-logo ticket-cinema-logo--${cinemaKey}" src="${cinemaLogoSrc}" alt="">`;
+  const showInfo = x.showInfo || showInfoFor?.(x) || '';
+  const cinemaKey = x.key.split('|')[1] === 'gcf' ? 'gcf' : 'helios';
+  const cinemaLogo = cinemaKey === 'helios'
+    ? '<i class="ticket-cinema-logo ticket-cinema-logo--helios" aria-hidden="true"></i>'
+    : '<img class="ticket-cinema-logo ticket-cinema-logo--gcf" src="assets/gcf-mark.svg" alt="">';
   return `<article class="ticket ${x.watched ? 'ticket--watched' : ''}">
     <div class="ticket__top film" ${open}>
       <div class="poster">${ticketPoster(x.poster, x.filmId)}</div>
       <div class="film__body">
         <h3>${open ? `<button ${open}>${esc(x.title)}</button>` : esc(x.title)}</h3>
-        <p class="when"><small>${esc(WD_LONG[date.wd])}</small><b>${x.t.slice(11)}</b><span>${esc(fullDate)}</span></p>
+        <p class="when"><small>${esc(WD_LONG[date.wd])}</small><b>${x.t.slice(11)}</b><span>${esc(fullDate)}</span>${showInfo ? `<small class="ticket-screening">${esc(showInfo)}</small>` : ''}</p>
         <p class="ticket-cinema"><span>${cinemaLogo}</span><span><b>${esc(x.cinema)}</b><small>${esc(x.address)}</small></span></p>
         ${ended(x) && !x.watched ? '<div class="badges"><span class="badge">Po seansie</span></div>' : ''}
       </div>
@@ -185,7 +184,7 @@ function ticketCard(x, isListed) {
   </article>`;
 }
 
-const cards = (list, isListed, posters = false) => `<div class="results${posters ? ' ticket-posters' : ''}">${list.map((x) => ticketCard(x, isListed)).join('')}</div>`;
+const cards = (list, isListed, showInfoFor, posters = false) => `<div class="results${posters ? ' ticket-posters' : ''}">${list.map((x) => ticketCard(x, isListed, showInfoFor)).join('')}</div>`;
 const monthName = (month) => utc(`${month}-01`).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const monthNumber = (month) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
 const validDate = (x) => typeof x.t === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x.t);
@@ -252,7 +251,7 @@ function statsControls(watched) {
   </section>`;
 }
 
-function calendarView(list, isListed) {
+function calendarView(list, isListed, showInfoFor) {
   const months = [...new Set(list.map((x) => x.t.slice(0, 7)))].sort((a, b) => b.localeCompare(a));
   if (!months.length) return '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
   const currentMonth = TODAY.slice(0, 7);
@@ -283,7 +282,7 @@ function calendarView(list, isListed) {
   const arrow = (target, label, path) => `<button class="btn" ${target ? `data-ticket-month="${target}"` : 'disabled'} aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
   const selected = list.filter((x) => x.t.startsWith(`${selectedDay}T`));
   return `<section class="ticket-calendar">
-    <section class="sec"><h2>${esc(dayLong(selectedDay))}</h2>${cards(sortedTickets(selected), isListed)}</section>
+    <section class="sec"><h2>${esc(dayLong(selectedDay))}</h2>${cards(sortedTickets(selected), isListed, showInfoFor)}</section>
     <div class="card month">
       <div class="month__head">${arrow(months[monthIndex + 1], 'Poprzedni miesiąc', 'm15 5-7 7 7 7')}<h2>${esc(monthName(month))}</h2>${arrow(months[monthIndex - 1], 'Następny miesiąc', 'm9 5 7 7-7 7')}</div>
       <div class="month__grid">${['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'].map((x) => `<small>${x}</small>`).join('')}${cells.join('')}</div>
@@ -291,7 +290,7 @@ function calendarView(list, isListed) {
   </section>`;
 }
 
-function monthsView(list, isListed) {
+function monthsView(list, isListed, showInfoFor) {
   const months = new Map();
   for (const x of sortedTickets(list)) {
     const month = x.t.slice(0, 7);
@@ -302,7 +301,7 @@ function monthsView(list, isListed) {
     ${[...months].sort(([a], [b]) => b.localeCompare(a)).map(([month, entries]) => `
       <section class="sec ticket-month-group" data-ticket-month="${month}">
         <h2>${esc(monthName(month))}<small>${entries.length} ${plural(entries.length, 'seans', 'seanse', 'seansów')}</small></h2>
-        ${cards(entries, isListed)}
+        ${cards(entries, isListed, showInfoFor)}
       </section>`).join('')}
   </div>`;
 }
@@ -336,14 +335,14 @@ export function setupTicketMonthsSticky() {
   update();
 }
 
-export function ticketsHtml({ showWatched, isListed }) {
+export function ticketsHtml({ showWatched, isListed, showInfoFor }) {
   const watched = tickets.filter((x) => x.watched);
   const visible = tickets.filter((x) => !x.watched || showWatched);
   let content = '';
-  if (ticketView === 'calendar') content = calendarView(sortedTickets(visible), isListed);
-  else if (ticketView === 'months') content = monthsView(visible, isListed) || '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
-  else if (ticketView === 'posters') content = visible.length ? cards(sortedTickets(visible), isListed, true) : '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
-  else content = visible.length ? cards(sortedTickets(visible), isListed) : '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
+  if (ticketView === 'calendar') content = calendarView(sortedTickets(visible), isListed, showInfoFor);
+  else if (ticketView === 'months') content = monthsView(visible, isListed, showInfoFor) || '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
+  else if (ticketView === 'posters') content = visible.length ? cards(sortedTickets(visible), isListed, showInfoFor, true) : '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
+  else content = visible.length ? cards(sortedTickets(visible), isListed, showInfoFor) : '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
   return `<h1>Bilety</h1>
     ${tickets.length ? viewControls(showWatched, watched.length) : ''}
     ${ticketView === 'months' && tickets.length ? '<div class="ticket-month-sticky" id="ticket-month-sticky" hidden></div>' : ''}

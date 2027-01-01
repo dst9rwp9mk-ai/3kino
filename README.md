@@ -16,26 +16,34 @@ i **Rotten Tomatoes**.
 ## Co potrafi
 
 - **Repertuar** — na górze kafelki wyboru kina (wszystkie, Helios Gdynia, GCF), pod nimi dni w jednym
-  przewijanym rzędzie i filmy z godzinami; seanse zapisane w Biletach są wyróżnione kolorem. Logotypy kin
-  można włączyć w Ustawieniach.
-  Wyszukiwarka po tytule, reżyserze i obsadzie, sortowanie oraz układ listy albo plakatów.
+  przewijanym rzędzie i filmy z godzinami; seanse zapisane w Biletach są wyróżnione kolorem, a pozostałe
+  kafelki w układzie plakatów mają neutralne wypełnienie i biletową perforację. Logotypy kin
+  można włączyć w Ustawieniach; logotyp Heliosa dopasowuje się do jasnego lub ciemnego motywu i jest widoczny
+  także przy grupach seansów.
+  Godziny pokazują format i wersję językową, a karta filmu dodatkowo salę. Wyszukiwarka po tytule,
+  reżyserze i obsadzie, sortowanie oraz układ listy albo plakatów.
 - **Filtry** — panel z dolnego menu: pora dnia, wersja językowa, format (2D/3D/IMAX/Dream/Atmos),
   minimalna ocena, rodzaj, ulubione, gatunek.
-- **Premiery** — lista albo kalendarz miesięczny z plakatami, z liczbą osób, które chcą zobaczyć film.
-- **Karta filmu** — oceny Filmweb, Metacritic i Rotten Tomatoes z odnośnikami i logotypami, w tym
-  Tomatometer krytyków i Popcornmeter widzów; opis, zwiastun, polska premiera kinowa z Filmwebu
+- **Premiery** — lista albo kalendarz miesięczny z plakatami, logotypami kin przy ich nazwach i liczbą osób, które chcą zobaczyć film.
+- **Karta filmu** — oceny Filmweb, Metacritic i Rotten Tomatoes z odnośnikami oraz logotypami Filmwebu i Metacritic;
+  skrócony wariant (użytkownicy/widzowie albo krytycy) wybiera się w Ustawieniach, a sekcja „Oceny” pokazuje
+  oba wyniki. Rotten Tomatoes pokazuje
+  odpowiedni Tomatometer lub Popcornmeter z oryginalną ikoną; szczegóły seansów pokazują format, wersję
+  językową i nazwę sali, gdy jest dostępna (Helios udostępnia typ sali bez numeru);
+  opis, zwiastun, polska premiera kinowa z Filmwebu
   (oraz osobno informacyjna premiera światowa), liczba dni i tygodni wyświetlania oraz pełna data ostatnich seansów.
 - **Dodaj do kalendarza** — wybór dnia, godziny i kina, zapis seansu w Biletach oraz plik `.ics` z tytułem,
   adresem kina i czasem trwania, który można otworzyć w Kalendarzu na iPhonie.
 - **Dodaj do Biletów** — zapisuje wybrany seans w aplikacji bez tworzenia wydarzenia w kalendarzu.
 - **Bilety** — widok listy, kalendarza lub miesięcy; można oznaczać seanse jako obejrzane. Kalendarz pokazuje
-  okładki i bilet wybranego dnia nad siatką miesiąca. Okładki zapisanych filmów są zachowywane na urządzeniu,
+  okładki i bilet wybranego dnia nad siatką miesiąca. Bilet zawiera też format i wersję językową seansu oraz
+  salę, jeśli kino udostępnia jej nazwę. Okładki zapisanych filmów są zachowywane na urządzeniu,
   także gdy film zniknie z repertuaru. W Ustawieniach można wyeksportować bilety do pliku JSON i zaimportować
   je na innym urządzeniu; import pozwala dopisać bilety lub zastąpić nimi lokalne dane i nie wymaga serwera.
   Opcjonalne statystyki pokazują liczbę obejrzanych seansów oraz najczęstszy dzień tygodnia, godzinę i kino.
 - **Ustawienia** — odświeżanie repertuaru oraz data, liczby tytułów i seansów i źródła danych; sześć motywów:
   jasny, ciemny, AMOLED, zgodny z systemem, wysoki kontrast i sepia. Motywy wybiera się na kafelkach z ikonami.
-  Dostępne są też kolor przycisków, szklane menu, duże kafelki polecanych filmów, wybór widocznych ocen i logotypów. Kategorie
+  Dostępne są też kolor przycisków, szklane menu, duże kafelki polecanych filmów, wybór rodzaju i widocznych źródeł ocen oraz logotypów. Kategorie
   ustawień można zwijać, a ich stan jest zapamiętywany. Wyłączony rodzaj etykiety (np. Kino Kobiet) ukrywa
   swoje seanse w repertuarze.
 - Wygląd dopasowany do iPhone'a, ulubione i ustawienia zapamiętywane na urządzeniu.
