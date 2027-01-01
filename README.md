@@ -29,7 +29,8 @@ i **Rotten Tomatoes**.
   skrócony wariant (użytkownicy/widzowie albo krytycy) wybiera się w Ustawieniach, a sekcja „Oceny” pokazuje
   oba wyniki. Rotten Tomatoes pokazuje
   odpowiedni Tomatometer lub Popcornmeter z oryginalną ikoną; szczegóły seansów pokazują format, wersję
-  językową i nazwę sali, gdy jest dostępna (Helios udostępnia typ sali bez numeru);
+  językową i nazwę sali, gdy jest dostępna (Helios udostępnia typ sali bez numeru), a lista seansów
+  i wybór godziny do kalendarza respektują wybrane kino;
   opis, zwiastun, polska premiera kinowa z Filmwebu
   (oraz osobno informacyjna premiera światowa), liczba dni i tygodni wyświetlania oraz pełna data ostatnich seansów.
 - **Dodaj do kalendarza** — wybór dnia, godziny i kina, zapis seansu w Biletach oraz plik `.ics` z tytułem,

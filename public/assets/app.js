@@ -2,6 +2,7 @@
 import { accentHtml, applyAccent, bindWheel, setAccent } from './accent.js';
 import { EXACT_LABELS, LABELS, exactLabelKey, labelKind } from './labels.js';
 import { premiereCalendar } from './premieres.js';
+import { filterBySelectedCinemas } from './screenings.js';
 import { addTicket, exportTickets, getTicketPoster, hasTicket, importTickets, removeTicket, setTicketDay, setTicketMonth, setTicketView, setWatched, setupTicketMonthsSticky, ticketKey, ticketsHtml, toggleTicketStats } from './tickets.js';
 import { $, $$, MON, MON_GEN, NOW, TODAY, WD_LONG, addDays, dayLong, dayShort, diffDays, esc, img, mins, nf, norm, nowWarsaw, parts, plural, reduced, relDay, store, tick } from './util.js';
 
@@ -107,6 +108,7 @@ const offKinds = (s) => s.kinds.filter((k) =>
 );
 const isHidden = (s) => offKinds(s).length > 0;
 const activeDay = () => (S.q ? 'all' : S.day);
+const detailScreenings = (f) => filterBySelectedCinemas(f.sc || [], S.cinemas);
 function screeningPass(s, day, ignoreCinema = false) {
   if (day !== 'all' && !s.t.startsWith(day)) return false;
   if (!ignoreCinema && S.cinemas.size && !S.cinemas.has(s.c)) return false;
@@ -893,7 +895,7 @@ function markRates() {
 }
 
 function scheduleHtml(f) {
-  const list = f.sc.filter((s) => s.t.startsWith(sheetDay));
+  const list = detailScreenings(f).filter((s) => s.t.startsWith(sheetDay));
   const noted = list.filter((s) => s.note && (!s.tags?.length || s.tags.some((t) => labelShown(labelKind(t)))));
   const notes = [...new Set(noted.map((s) => s.note))];
   return `${showsByCinema(list)
@@ -917,15 +919,16 @@ function cleanDescription(value) {
 }
 
 function sheetHtml(f) {
-  const hasShows = !!f.sc?.length;
-  const cinemas = hasShows ? new Set(f.sc.map((s) => s.c)).size : 0;
-  const firstShow = f.firstShow || f.sc?.[0]?.t.slice(0, 10);
+  const screenings = detailScreenings(f);
+  const hasShows = screenings.length > 0;
+  const cinemas = hasShows ? new Set(screenings.map((s) => s.c)).size : 0;
+  const firstShow = screenings[0]?.t.slice(0, 10) || (!S.cinemas.size ? f.firstShow || f.sc?.[0]?.t.slice(0, 10) : null);
   const premiereDate = f.polishPremiereDate;
   const worldPremiereDate = f.worldPremiereDate;
   const screenStart = firstShow || premiereDate;
   const facts = [f.year, f.duration && `${f.duration} min`, ...(f.genres || []).slice(0, 4), f.age ? `od ${f.age} lat` : null, f.country].filter(Boolean);
-  const langs = hasShows ? [...new Set(f.sc.map((s) => s.lang).filter(Boolean))].map((l) => LANG_LABEL[l]) : [];
-  const techs = hasShows ? [...new Set(f.sc.flatMap((s) => [s.fmt === '3D' ? '3D' : null, ...(s.tech || [])]).filter(Boolean))] : [];
+  const langs = hasShows ? [...new Set(screenings.map((s) => s.lang).filter(Boolean))].map((l) => LANG_LABEL[l]) : [];
+  const techs = hasShows ? [...new Set(screenings.flatMap((s) => [s.fmt === '3D' ? '3D' : null, ...(s.tech || [])]).filter(Boolean))] : [];
   const plot = cleanDescription(f.plot);
   const desc = cleanDescription(f.description);
   const badges = statusBadge(f) + tagBadges(f.tags || []).join('') + techs.map((t) => badge('tech', t)).join('');
@@ -945,8 +948,8 @@ function sheetHtml(f) {
     run.push(['Na ekranach od', duration, `${weeks}. tydzień wyświetlania w kinach`]);
   }
   if (hasShows) {
-    run.push(['Seanse do', fullDate(f.lastShow), 'dalszy plan kina ogłaszają co tydzień']);
-    run.push(['W planie', showCount(f.sc.length), `${cinemas} ${plural(cinemas, 'kino', 'kina', 'kin')}`]);
+    run.push(['Seanse do', fullDate(screenings.at(-1).t.slice(0, 10)), 'dalszy plan kina ogłaszają co tydzień']);
+    run.push(['W planie', showCount(screenings.length), `${cinemas} ${plural(cinemas, 'kino', 'kina', 'kin')}`]);
   }
   const people = [['Reżyseria', f.directors], ['Obsada', f.cast], ['Wersje', langs]].filter(([, v]) => v?.length);
   return `<button class="panel__close sheet__close" data-close aria-label="Zamknij">${CLOSE}</button>
@@ -957,7 +960,7 @@ function sheetHtml(f) {
         <div class="film__body"><h2 class="sheet__title">${esc(f.title)}</h2>${f.originalTitle ? `<p class="meta">${esc(f.originalTitle)}</p>` : ''}<p class="meta">${esc(facts.join(', '))}</p>${rateLine(f, true)}</div></div>
       ${badges ? `<div class="badges">${badges}</div>` : ''}
       <div class="actions">${f.trailer ? `<button class="btn btn--p" data-trailer-play="${esc(f.trailer)}">Zwiastun</button>` : ''}${byId.get(f.id)?.sc ? `<button class="btn" data-fav="${f.id}" aria-pressed="${S.favs.has(f.id)}">${HEART}<span>${S.favs.has(f.id) ? 'Na mojej liście' : 'Chcę zobaczyć'}</span></button>` : ''}</div>
-      <section class="sec"><h2>Seanse</h2>${hasShows ? `<div class="days" id="sched-days" role="tablist" aria-label="Dzień">${daysHtml(sheetDay, { all: false, source: [f] })}</div><div class="sched" id="sched-list">${scheduleHtml(f)}</div><div class="schedule-actions"><button class="btn" id="cal-open">${CALENDAR}<span>Dodaj do kalendarza</span></button><button class="btn" id="ticket-open">${TICKET_ICON}<span>Dodaj do Biletów</span></button></div>` : '<p class="note">Seanse nie są jeszcze w sprzedaży. Repertuar pojawi się bliżej premiery.</p>'}</section>
+      <section class="sec"><h2>Seanse</h2>${hasShows ? `<div class="days" id="sched-days" role="tablist" aria-label="Dzień">${daysHtml(sheetDay, { all: false, source: [{ ...f, sc: screenings }] })}</div><div class="sched" id="sched-list">${scheduleHtml(f)}</div><div class="schedule-actions"><button class="btn" id="cal-open">${CALENDAR}<span>Dodaj do kalendarza</span></button><button class="btn" id="ticket-open">${TICKET_ICON}<span>Dodaj do Biletów</span></button></div>` : `<p class="note">${S.cinemas.size ? 'Brak seansów w wybranym kinie.' : 'Seanse nie są jeszcze w sprzedaży. Repertuar pojawi się bliżej premiery.'}</p>`}</section>
       ${plot || desc ? `<details class="sec detail-section" open><summary><h2>O filmie</h2></summary>${plot ? `<p>${esc(plot)}</p>` : ''}${desc && desc !== plot ? `<p class="desc" id="desc">${esc(desc)}</p><button class="btn btn--wide" id="desc-more">Rozwiń szczegóły filmu</button>` : ''}</details>` : ''}
       ${f.parts ? `<section class="sec"><h2>W programie</h2><p>${esc(f.parts.join(', '))}</p></section>` : ''}
       ${people.length ? `<details class="sec detail-section" open><summary><h2>Twórcy i wersje</h2></summary><dl class="card people">${people.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v.join(', '))}</dd>`).join('')}</dl></details>` : ''}
@@ -970,7 +973,8 @@ function sheetHtml(f) {
 function showFilm(id, { trailer = false } = {}) {
   const f = byId.get(id);
   if (!f) return false;
-  const days = f.sc?.length ? [...new Set(f.sc.map((s) => s.t.slice(0, 10)))] : [];
+  const screenings = detailScreenings(f);
+  const days = [...new Set(screenings.map((s) => s.t.slice(0, 10)))];
   sheetDay = days.includes(S.day) ? S.day : days[0] || null;
   sheetFilm = f;
   sheet.classList.remove('is-closing');
@@ -1085,7 +1089,7 @@ function renderCalendar() {
   const f = sheetFilm;
   $('#calendar-film').innerHTML = `<div class="poster">${img(f.poster, `Plakat: ${f.title}`, true)}</div>
     <div class="calendar-film__body"><h3>${esc(f.title)}</h3>${f.originalTitle ? `<p class="meta">${esc(f.originalTitle)}</p>` : ''}<p class="meta">${esc([f.year, f.duration && `${f.duration} min`, ...(f.genres || []).slice(0, 2)].filter(Boolean).join(', '))}</p></div>`;
-  $('#cal-list').innerHTML = showsByCinema(f.sc.filter((s) => s.t.startsWith(CAL.day)))
+  $('#cal-list').innerHTML = showsByCinema(detailScreenings(f).filter((s) => s.t.startsWith(CAL.day)))
     .map(([c, items]) => `<div class="card"><h4 class="sched__cinema">${cinemaIcon(c)}<span>${esc(CIN[c].name)}<small>${esc(CIN[c].address || CIN[c].city)}</small></span></h4><div class="times">${items
       .map((s) => `<button class="t" data-cal="${s.t}" data-c="${s.c}" aria-pressed="false">${s.t.slice(11)}<small>do ${endTime(s.t)}</small></button>`)
       .join('')}</div></div>`)
@@ -1130,7 +1134,7 @@ function saveTicket() {
 }
 function pickCalendarDay(day) {
   Object.assign(CAL, { day, t: null, c: null });
-  $('#cal-days').innerHTML = daysHtml(day, { all: false, source: [sheetFilm] });
+  $('#cal-days').innerHTML = daysHtml(day, { all: false, source: [{ ...sheetFilm, sc: detailScreenings(sheetFilm) }] });
   renderCalendar();
 }
 function openCalendar(mode) {
