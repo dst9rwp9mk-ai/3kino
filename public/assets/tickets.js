@@ -69,8 +69,60 @@ for (const ticket of tickets) if (ticket?.filmId && ticket.poster) void archiveP
 
 export const ticketKey = (filmId, cinemaId, t) => `${filmId}|${cinemaId}|${t}`;
 export const hasTicket = (key) => tickets.some((x) => x.key === key && !x.watched);
+export function exportTickets() {
+  return JSON.stringify({
+    format: 'trojkino-tickets',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    tickets,
+  }, null, 2);
+}
+function validateImportedTicket(ticket) {
+  if (!ticket || typeof ticket !== 'object' || Array.isArray(ticket)) return false;
+  if (typeof ticket.key !== 'string' || ticket.key.length > 1024 || typeof ticket.filmId !== 'string' || !ticket.filmId || ticket.filmId.length > 256) return false;
+  const keyParts = ticket.key.split('|');
+  if (keyParts.length !== 3 || keyParts[0] !== ticket.filmId || !keyParts[1] || keyParts[2] !== ticket.t) return false;
+  if (typeof ticket.t !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(ticket.t)) return false;
+  const timestamp = new Date(`${ticket.t}:00Z`);
+  if (!Number.isFinite(timestamp.getTime()) || timestamp.toISOString().slice(0, 16) !== ticket.t) return false;
+  if (typeof ticket.title !== 'string' || ticket.title.length > 500 || typeof ticket.cinema !== 'string' || ticket.cinema.length > 300) return false;
+  if (typeof ticket.address !== 'string' || ticket.address.length > 1000) return false;
+  if (!Number.isInteger(ticket.minutes) || ticket.minutes < 1 || ticket.minutes > 600 || typeof ticket.watched !== 'boolean') return false;
+  if (ticket.poster !== undefined && ticket.poster !== null && (typeof ticket.poster !== 'string' || ticket.poster.length > 2048)) return false;
+  return true;
+}
+export function importTickets(backup) {
+  if (!backup || typeof backup !== 'object' || backup.format !== 'trojkino-tickets' || backup.version !== 1 || !Array.isArray(backup.tickets)) {
+    throw new Error('Plik nie jest kopią biletów Trójkino w obsługiwanym formacie.');
+  }
+  if (!backup.tickets.every(validateImportedTicket)) {
+    throw new Error('Kopia zawiera bilet z nieprawidłowymi danymi. Nie zaimportowano żadnych biletów.');
+  }
+  const imported = new Map();
+  for (const ticket of backup.tickets) {
+    const previous = imported.get(ticket.key);
+    imported.set(ticket.key, previous ? { ...previous, ...ticket, watched: previous.watched || ticket.watched } : ticket);
+  }
+  const merged = new Map(tickets.map((ticket) => [ticket.key, ticket]));
+  let added = 0;
+  let updated = 0;
+  for (const ticket of imported.values()) {
+    const previous = merged.get(ticket.key);
+    if (previous) {
+      merged.set(ticket.key, { ...previous, ...ticket, watched: previous.watched || ticket.watched });
+      updated++;
+    } else {
+      merged.set(ticket.key, ticket);
+      added++;
+    }
+    if (ticket.poster) void archivePoster(ticket.filmId, ticket.poster);
+  }
+  tickets = [...merged.values()].sort((a, b) => b.t.localeCompare(a.t));
+  save();
+  return { added, updated };
+}
 export function addTicket(ticket) {
-  tickets = [...tickets.filter((x) => x.key !== ticket.key), { ...ticket, watched: false }].sort((a, b) => (a.t < b.t ? -1 : 1));
+  tickets = [...tickets.filter((x) => x.key !== ticket.key), { ...ticket, watched: false }].sort((a, b) => b.t.localeCompare(a.t));
   save();
   if (ticket.poster) void archivePoster(ticket.filmId, ticket.poster);
 }
@@ -138,7 +190,7 @@ const monthNumber = (month) => Number(month.slice(0, 4)) * 12 + Number(month.sli
 const validDate = (x) => typeof x.t === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x.t);
 const ticketPoster = (src, filmId) => src ? `<img src="${esc(src)}" data-poster-history="${esc(filmId)}" alt="" loading="lazy" decoding="async">` : '';
 
-const sortedTickets = (list) => [...list].sort((a, b) => a.t.localeCompare(b.t));
+const sortedTickets = (list) => [...list].sort((a, b) => b.t.localeCompare(a.t));
 
 function topCount(map, format = (key) => key) {
   return [...map.entries()].sort((a, b) => b[1] - a[1] || format(a[0]).localeCompare(format(b[0]), 'pl'))[0];
@@ -200,7 +252,7 @@ function statsControls(watched) {
 }
 
 function calendarView(list, isListed) {
-  const months = [...new Set(list.map((x) => x.t.slice(0, 7)))].sort();
+  const months = [...new Set(list.map((x) => x.t.slice(0, 7)))].sort((a, b) => b.localeCompare(a));
   if (!months.length) return '<div class="empty"><h3>Brak seansów do wyświetlenia</h3></div>';
   const currentMonth = TODAY.slice(0, 7);
   const nearMonth = months.reduce((best, month) => Math.abs(monthNumber(month) - monthNumber(currentMonth)) < Math.abs(monthNumber(best) - monthNumber(currentMonth)) ? month : best);
@@ -213,7 +265,9 @@ function calendarView(list, isListed) {
     if (!byDay.has(day)) byDay.set(day, []);
     byDay.get(day).push(x);
   }
-  const selectedDay = calendarDay.startsWith(month) && byDay.has(calendarDay) ? calendarDay : [...byDay.keys()].sort()[0];
+  const selectedDay = calendarDay.startsWith(month) && byDay.has(calendarDay)
+    ? calendarDay
+    : [...byDay.keys()].sort((a, b) => b.localeCompare(a))[0];
   const first = `${month}-01`;
   const cells = [];
   for (let day = first; day.startsWith(month); day = addDays(day, 1)) {
@@ -230,7 +284,7 @@ function calendarView(list, isListed) {
   return `<section class="ticket-calendar">
     <section class="sec"><h2>${esc(dayLong(selectedDay))}</h2>${cards(sortedTickets(selected), isListed)}</section>
     <div class="card month">
-      <div class="month__head">${arrow(months[monthIndex - 1], 'Poprzedni miesiąc', 'm15 5-7 7 7 7')}<h2>${esc(monthName(month))}</h2>${arrow(months[monthIndex + 1], 'Następny miesiąc', 'm9 5 7 7-7 7')}</div>
+      <div class="month__head">${arrow(months[monthIndex + 1], 'Poprzedni miesiąc', 'm15 5-7 7 7 7')}<h2>${esc(monthName(month))}</h2>${arrow(months[monthIndex - 1], 'Następny miesiąc', 'm9 5 7 7-7 7')}</div>
       <div class="month__grid">${['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'].map((x) => `<small>${x}</small>`).join('')}${cells.join('')}</div>
     </div>
   </section>`;

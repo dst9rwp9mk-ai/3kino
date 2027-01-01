@@ -2,7 +2,7 @@
 import { accentHtml, applyAccent, bindWheel, setAccent } from './accent.js';
 import { EXACT_LABELS, LABELS, exactLabelKey, labelKind } from './labels.js';
 import { premiereCalendar } from './premieres.js';
-import { addTicket, getTicketPoster, hasTicket, removeTicket, setTicketDay, setTicketMonth, setTicketView, setWatched, setupTicketMonthsSticky, ticketKey, ticketsHtml, toggleTicketStats } from './tickets.js';
+import { addTicket, exportTickets, getTicketPoster, hasTicket, importTickets, removeTicket, setTicketDay, setTicketMonth, setTicketView, setWatched, setupTicketMonthsSticky, ticketKey, ticketsHtml, toggleTicketStats } from './tickets.js';
 import { $, $$, MON, MON_GEN, NOW, TODAY, WD_LONG, addDays, dayLong, dayShort, diffDays, esc, img, mins, nf, norm, nowWarsaw, parts, plural, reduced, relDay, store, tick } from './util.js';
 
 /* ───────── Stan ───────── */
@@ -614,6 +614,15 @@ function renderSettings() {
   }).join('');
   $('#settings-in').innerHTML = `
     ${group('data', 'Dane z dnia', dataSettingsHtml())}
+    ${group('tickets', 'Bilety i kopia zapasowa', `<div class="settings-data-details">
+      <p>Przenieś bilety między urządzeniami przez zapisanie pliku i zaimportowanie go na drugim urządzeniu. Import scala bilety — nie usuwa zapisanych już lokalnie.</p>
+      <div class="ticket-transfer-actions">
+        <button class="btn" id="tickets-export">Eksportuj bilety</button>
+        <button class="btn" id="tickets-import">Importuj plik</button>
+        <input id="ticket-import-file" type="file" accept="application/json,.json" hidden>
+      </div>
+      <p class="note" id="ticket-transfer-status" role="status" aria-live="polite"></p>
+    </div>`)}
     ${group('appearance', 'Wygląd', `<div class="appearance-options">${modes.map(mode).join('')}</div>
       <div class="card switches">${toggle('glass', 'Szklane menu na dole')}${toggle('hero', 'Duże kafelki polecanych filmów')}</div>`)}
     ${group('accent', 'Kolor przycisków', accentHtml())}
@@ -687,6 +696,33 @@ function dataSettingsHtml() {
 function renderSettingsData() {
   const content = $('#settings-data');
   if (content) content.innerHTML = dataSettingsHtml();
+}
+function ticketTransferStatus(message, isError = false) {
+  const status = $('#ticket-transfer-status');
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle('stale', isError);
+}
+function exportTicketBackup() {
+  const blob = new Blob([exportTickets()], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `trojkino-bilety-${TODAY}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+  ticketTransferStatus('Zapisano plik z biletami. Przenieś go na drugie urządzenie.');
+}
+async function importTicketBackup(file) {
+  try {
+    const result = importTickets(JSON.parse(await file.text()));
+    ticketTransferStatus(`Import zakończony. Dodano: ${result.added}, zaktualizowano: ${result.updated}.`);
+    if (S.view === 'bilety') renderTickets();
+  } catch (error) {
+    ticketTransferStatus(`Nie udało się zaimportować pliku: ${error.message}`, true);
+  }
 }
 
 /* ───────── Karta filmu ───────── */
@@ -1129,9 +1165,11 @@ function bind() {
     }
   }, true);
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-view],[data-day],[data-repertoire-month],[data-cinema],[data-f],[data-open],[data-fav],[data-close],[data-trailer-play],[data-rates],[data-cal],#sync,#cal-open,#ticket-open,#ticket-save,#cal-close,#layout,#filters-open,#filters-show,#clear-filters,#reset-all,#desc-more,#filters-close,#settings-open,#settings-close,#watched-toggle,#ticket-stats-toggle,[data-mode],[data-toggle],[data-accent],[data-ticket],[data-ticket-view],[data-ticket-month],[data-ticket-day],[data-watched],[data-drop],[data-prem],[data-prem-mode],[data-label-cinema]');
+    const t = e.target.closest('[data-view],[data-day],[data-repertoire-month],[data-cinema],[data-f],[data-open],[data-fav],[data-close],[data-trailer-play],[data-rates],[data-cal],#sync,#cal-open,#ticket-open,#ticket-save,#cal-close,#layout,#filters-open,#filters-show,#clear-filters,#reset-all,#desc-more,#filters-close,#settings-open,#settings-close,#watched-toggle,#ticket-stats-toggle,#tickets-export,#tickets-import,[data-mode],[data-toggle],[data-accent],[data-ticket],[data-ticket-view],[data-ticket-month],[data-ticket-day],[data-watched],[data-drop],[data-prem],[data-prem-mode],[data-label-cinema]');
     if (!t) return;
     const d = t.dataset;
+    if (t.id === 'tickets-export') return exportTicketBackup();
+    if (t.id === 'tickets-import') return $('#ticket-import-file').click();
     if (d.labelCinema) {
       for (const b of $$('[data-label-cinema]')) b.setAttribute('aria-pressed', b === t);
       for (const row of $$('.label-setting')) {
@@ -1285,6 +1323,14 @@ function bind() {
       $('#filters-in').innerHTML = filtersHtml();
       return rerender();
     }
+  });
+
+  document.addEventListener('change', (e) => {
+    const input = e.target;
+    if (!(input instanceof HTMLInputElement) || input.id !== 'ticket-import-file') return;
+    const [file] = input.files || [];
+    input.value = '';
+    if (file) void importTicketBackup(file);
   });
 
   $('#settings').addEventListener('click', (e) => {
