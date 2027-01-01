@@ -615,10 +615,11 @@ function renderSettings() {
   $('#settings-in').innerHTML = `
     ${group('data', 'Dane z dnia', dataSettingsHtml())}
     ${group('tickets', 'Bilety i kopia zapasowa', `<div class="settings-data-details">
-      <p>Przenieś bilety między urządzeniami przez zapisanie pliku i zaimportowanie go na drugim urządzeniu. Import scala bilety — nie usuwa zapisanych już lokalnie.</p>
+      <p>Przenieś bilety między urządzeniami przez zapisanie pliku i zaimportowanie go na drugim urządzeniu. Możesz dopisać bilety do lokalnych albo je zastąpić.</p>
       <div class="ticket-transfer-actions">
-        <button class="btn" id="tickets-export">Eksportuj bilety</button>
-        <button class="btn" id="tickets-import">Importuj plik</button>
+        <button class="btn" id="tickets-export" aria-label="Eksportuj bilety do pliku JSON" title="Eksportuj bilety do pliku JSON">Eksport</button>
+        <button class="btn" id="tickets-import-merge" aria-label="Importuj bilety i dopisz do lokalnych" title="Importuj bilety i dopisz do lokalnych">Dopisz</button>
+        <button class="btn" id="tickets-import-replace" aria-label="Importuj bilety i zastąp lokalne" title="Importuj bilety i zastąp lokalne">Zastąp</button>
         <input id="ticket-import-file" type="file" accept="application/json,.json" hidden>
       </div>
       <p class="note" id="ticket-transfer-status" role="status" aria-live="polite"></p>
@@ -715,10 +716,17 @@ function exportTicketBackup() {
   setTimeout(() => URL.revokeObjectURL(url), 0);
   ticketTransferStatus('Zapisano plik z biletami. Przenieś go na drugie urządzenie.');
 }
-async function importTicketBackup(file) {
+async function importTicketBackup(file, mode) {
   try {
-    const result = importTickets(JSON.parse(await file.text()));
-    ticketTransferStatus(`Import zakończony. Dodano: ${result.added}, zaktualizowano: ${result.updated}.`);
+    const backup = JSON.parse(await file.text());
+    if (mode === 'replace' && !confirm('Zastąpić wszystkie lokalne bilety zawartością wybranego pliku?')) {
+      ticketTransferStatus('Import anulowany. Lokalne bilety nie zostały zmienione.');
+      return;
+    }
+    const result = importTickets(backup, mode);
+    ticketTransferStatus(mode === 'replace'
+      ? `Zastąpiono lokalne bilety. Zaimportowano: ${result.added}.`
+      : `Import zakończony. Dodano: ${result.added}, zaktualizowano: ${result.updated}.`);
     if (S.view === 'bilety') renderTickets();
   } catch (error) {
     ticketTransferStatus(`Nie udało się zaimportować pliku: ${error.message}`, true);
@@ -730,6 +738,10 @@ const sheet = $('#sheet');
 let sheetDay = null;
 let sheetFilm = null; // film z otwartej karty; zostaje nawet, gdy odświeżone dane już go nie mają
 const factCell = (label, value, sub) => `<div><span>${label}</span><b>${value}</b><small>${sub}</small></div>`;
+const fullDate = (date) => {
+  const p = parts(date);
+  return `${p.day} ${MON_GEN[p.m - 1]} ${p.y}`;
+};
 function histHtml(label, bars) {
   const max = Math.max(...bars.map(([, v]) => v), 1);
   return `<div class="hist" style="--n:${bars.length}" aria-label="${label}">${bars.map(([name, v]) => `<div class="${v === max ? 'is-max' : ''}" title="${name}: ${nf.format(v)}"><i style="--h:${(v / max).toFixed(3)}"></i>${name}</div>`).join('')}</div>`;
@@ -796,7 +808,9 @@ function cleanDescription(value) {
 function sheetHtml(f) {
   const hasShows = !!f.sc?.length;
   const cinemas = hasShows ? new Set(f.sc.map((s) => s.c)).size : 0;
-  const weeks = f.firstShow && f.firstShow <= TODAY ? Math.floor(diffDays(f.firstShow, TODAY) / 7) + 1 : 0;
+  const firstShow = f.firstShow || f.sc?.[0]?.t.slice(0, 10);
+  const premiereDate = f.premiereDate || firstShow;
+  const screenStart = firstShow || f.premiereDate;
   const facts = [f.year, f.duration && `${f.duration} min`, ...(f.genres || []).slice(0, 4), f.age ? `od ${f.age} lat` : null, f.country].filter(Boolean);
   const langs = hasShows ? [...new Set(f.sc.map((s) => s.lang).filter(Boolean))].map((l) => LANG_LABEL[l]) : [];
   const techs = hasShows ? [...new Set(f.sc.flatMap((s) => [s.fmt === '3D' ? '3D' : null, ...(s.tech || [])]).filter(Boolean))] : [];
@@ -804,18 +818,19 @@ function sheetHtml(f) {
   const desc = cleanDescription(f.description);
   const badges = statusBadge(f) + tagBadges(f.tags || []).join('') + techs.map((t) => badge('tech', t)).join('');
   const run = [];
-  if (f.premiereDate) {
-    const p = parts(f.premiereDate);
-    const fullPremiere = `${p.day} ${MON_GEN[p.m - 1]} ${p.y}`;
-    run.push(['Premiera', fullPremiere, f.premiereDate > TODAY ? `za ${diffDays(TODAY, f.premiereDate)} ${plural(diffDays(TODAY, f.premiereDate), 'dzień', 'dni', 'dni')}` : WD_LONG[p.wd].toLowerCase()]);
+  if (premiereDate) {
+    run.push(['Premiera filmu', fullDate(premiereDate), '']);
+  }
+  if (screenStart) {
+    const screenDays = diffDays(screenStart, TODAY);
+    const weeks = Math.max(1, Math.floor(screenDays / 7) + 1);
+    const duration = screenDays < 0
+      ? `za ${-screenDays} ${plural(-screenDays, 'dzień', 'dni', 'dni')}`
+      : `${screenDays} ${plural(screenDays, 'dzień', 'dni', 'dni')}`;
+    run.push(['Na ekranach od', duration, `${weeks}. tydzień wyświetlania w kinach`]);
   }
   if (hasShows) {
-    if (f.firstShow && f.firstShow <= TODAY) {
-      const screenDays = diffDays(f.firstShow, TODAY);
-      run.push(['Na ekranach od', `${screenDays} ${plural(screenDays, 'dzień', 'dni', 'dni')}`, `${weeks}. tydzień wyświetlania`]);
-    }
-    else run.push(['Pierwszy seans', dayShort(f.sc[0].t.slice(0, 10)), relDay(f.sc[0].t.slice(0, 10)).toLowerCase()]);
-    run.push(['Seanse do', dayShort(f.lastShow), 'dalszy plan kina ogłaszają co tydzień']);
+    run.push(['Seanse do', fullDate(f.lastShow), 'dalszy plan kina ogłaszają co tydzień']);
     run.push(['W planie', showCount(f.sc.length), `${cinemas} ${plural(cinemas, 'kino', 'kina', 'kin')}`]);
   }
   const people = [['Reżyseria', f.directors], ['Obsada', f.cast], ['Wersje', langs]].filter(([, v]) => v?.length);
@@ -832,7 +847,7 @@ function sheetHtml(f) {
       ${f.parts ? `<section class="sec"><h2>W programie</h2><p>${esc(f.parts.join(', '))}</p></section>` : ''}
       ${people.length ? `<details class="sec detail-section" open><summary><h2>Twórcy i wersje</h2></summary><dl class="card people">${people.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v.join(', '))}</dd>`).join('')}</dl></details>` : ''}
       ${scoresHtml(f)}
-      ${run.length ? `<details class="sec detail-section" open><summary><h2>W kinach</h2></summary><div class="card facts">${run.map(([a, b, c]) => `<div><span>${a}</span><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join('')}</div></details>` : ''}
+      ${run.length ? `<details class="sec detail-section" open><summary><h2>W kinach</h2></summary><div class="card facts">${run.map(([a, b, c]) => `<div><span>${a}</span><b>${esc(b)}</b>${c ? `<small>${esc(c)}</small>` : ''}</div>`).join('')}</div></details>` : ''}
     </div>
   </div>`;
 }
@@ -1165,11 +1180,15 @@ function bind() {
     }
   }, true);
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-view],[data-day],[data-repertoire-month],[data-cinema],[data-f],[data-open],[data-fav],[data-close],[data-trailer-play],[data-rates],[data-cal],#sync,#cal-open,#ticket-open,#ticket-save,#cal-close,#layout,#filters-open,#filters-show,#clear-filters,#reset-all,#desc-more,#filters-close,#settings-open,#settings-close,#watched-toggle,#ticket-stats-toggle,#tickets-export,#tickets-import,[data-mode],[data-toggle],[data-accent],[data-ticket],[data-ticket-view],[data-ticket-month],[data-ticket-day],[data-watched],[data-drop],[data-prem],[data-prem-mode],[data-label-cinema]');
+    const t = e.target.closest('[data-view],[data-day],[data-repertoire-month],[data-cinema],[data-f],[data-open],[data-fav],[data-close],[data-trailer-play],[data-rates],[data-cal],#sync,#cal-open,#ticket-open,#ticket-save,#cal-close,#layout,#filters-open,#filters-show,#clear-filters,#reset-all,#desc-more,#filters-close,#settings-open,#settings-close,#watched-toggle,#ticket-stats-toggle,#tickets-export,#tickets-import-merge,#tickets-import-replace,[data-mode],[data-toggle],[data-accent],[data-ticket],[data-ticket-view],[data-ticket-month],[data-ticket-day],[data-watched],[data-drop],[data-prem],[data-prem-mode],[data-label-cinema]');
     if (!t) return;
     const d = t.dataset;
     if (t.id === 'tickets-export') return exportTicketBackup();
-    if (t.id === 'tickets-import') return $('#ticket-import-file').click();
+    if (t.id === 'tickets-import-merge' || t.id === 'tickets-import-replace') {
+      const input = $('#ticket-import-file');
+      input.dataset.ticketImportMode = t.id === 'tickets-import-replace' ? 'replace' : 'merge';
+      return input.click();
+    }
     if (d.labelCinema) {
       for (const b of $$('[data-label-cinema]')) b.setAttribute('aria-pressed', b === t);
       for (const row of $$('.label-setting')) {
@@ -1177,7 +1196,7 @@ function bind() {
       }
       return;
     }
-    if (d.mode) return setTheme(d.mode);
+    if (d.mode && ['light', 'dark', 'amoled', 'system', 'contrast', 'sepia'].includes(d.mode)) return setTheme(d.mode);
     if (d.toggle) return toggleSetting(t);
     if (d.accent !== undefined) {
       setAccent(d.accent === '' ? null : +d.accent);
@@ -1329,8 +1348,10 @@ function bind() {
     const input = e.target;
     if (!(input instanceof HTMLInputElement) || input.id !== 'ticket-import-file') return;
     const [file] = input.files || [];
+    const mode = input.dataset.ticketImportMode;
+    delete input.dataset.ticketImportMode;
     input.value = '';
-    if (file) void importTicketBackup(file);
+    if (file && (mode === 'merge' || mode === 'replace')) void importTicketBackup(file, mode);
   });
 
   $('#settings').addEventListener('click', (e) => {

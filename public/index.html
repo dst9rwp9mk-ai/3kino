@@ -14,7 +14,13 @@
     (function () {
       var t = null;
       try { t = localStorage.getItem('trojkino:theme'); } catch (e) {}
-      if (['light', 'dark', 'amoled', 'system', 'contrast', 'sepia'].indexOf(t) < 0) t = 'system';
+      if (['light', 'dark', 'amoled', 'system', 'contrast', 'sepia'].indexOf(t) < 0) {
+        var hadInvalidTheme = t !== null;
+        t = 'system';
+        if (hadInvalidTheme) {
+          try { localStorage.setItem('trojkino:theme', t); } catch (e) {}
+        }
+      }
       document.documentElement.dataset.theme = t;
     })();
   </script>

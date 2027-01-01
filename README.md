@@ -22,15 +22,15 @@ Co grają w kinach Trójmiasta — w jednym miejscu. Agregat repertuaru **Helios
   minimalna ocena, rodzaj, ulubione, gatunek.
 - **Premiery** — lista albo kalendarz miesięczny z plakatami, z liczbą osób, które chcą zobaczyć film.
 - **Karta filmu** — oceny Filmweb i Metacritic z odnośnikami i logotypami, opis, zwiastun, data premiery,
-  okres wyświetlania oraz seanse kina.
+  data premiery, liczba dni i tygodni wyświetlania oraz pełna data ostatnich zaplanowanych seansów.
 - **Dodaj do kalendarza** — wybór dnia, godziny i kina, zapis seansu w Biletach oraz plik `.ics` z tytułem,
   adresem kina i czasem trwania, który można otworzyć w Kalendarzu na iPhonie.
 - **Dodaj do Biletów** — zapisuje wybrany seans w aplikacji bez tworzenia wydarzenia w kalendarzu.
 - **Bilety** — widok listy, kalendarza lub miesięcy; można oznaczać seanse jako obejrzane. Kalendarz pokazuje
   okładki i bilet wybranego dnia nad siatką miesiąca. Okładki zapisanych filmów są zachowywane na urządzeniu,
   także gdy film zniknie z repertuaru. W Ustawieniach można wyeksportować bilety do pliku JSON i zaimportować
-  je na innym urządzeniu; import scala dane i nie wymaga serwera. Opcjonalne statystyki pokazują liczbę
-  obejrzanych seansów oraz najczęstszy dzień tygodnia, godzinę i kino.
+  je na innym urządzeniu; import pozwala dopisać bilety lub zastąpić nimi lokalne dane i nie wymaga serwera.
+  Opcjonalne statystyki pokazują liczbę obejrzanych seansów oraz najczęstszy dzień tygodnia, godzinę i kino.
 - **Ustawienia** — odświeżanie repertuaru oraz data, liczby tytułów i seansów i źródła danych; sześć motywów:
   jasny, ciemny, AMOLED, zgodny z systemem, wysoki kontrast i sepia. Motywy wybiera się na kafelkach z ikonami.
   Dostępne są też kolor przycisków, szklane menu, duże kafelki polecanych filmów, oceny i logotypy. Kategorie

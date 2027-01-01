@@ -91,7 +91,8 @@ function validateImportedTicket(ticket) {
   if (ticket.poster !== undefined && ticket.poster !== null && (typeof ticket.poster !== 'string' || ticket.poster.length > 2048)) return false;
   return true;
 }
-export function importTickets(backup) {
+export function importTickets(backup, mode = 'merge') {
+  if (!['merge', 'replace'].includes(mode)) throw new Error('Nieznany tryb importu biletów.');
   if (!backup || typeof backup !== 'object' || backup.format !== 'trojkino-tickets' || backup.version !== 1 || !Array.isArray(backup.tickets)) {
     throw new Error('Plik nie jest kopią biletów Trójkino w obsługiwanym formacie.');
   }
@@ -103,7 +104,7 @@ export function importTickets(backup) {
     const previous = imported.get(ticket.key);
     imported.set(ticket.key, previous ? { ...previous, ...ticket, watched: previous.watched || ticket.watched } : ticket);
   }
-  const merged = new Map(tickets.map((ticket) => [ticket.key, ticket]));
+  const merged = mode === 'replace' ? new Map() : new Map(tickets.map((ticket) => [ticket.key, ticket]));
   let added = 0;
   let updated = 0;
   for (const ticket of imported.values()) {
