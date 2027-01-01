@@ -50,6 +50,7 @@ const selectedScore = (film, source) => {
 let DATA = null;
 let FILMS = [];
 let DAYS = [];
+let ENDED_TODAY = false;
 let CIN = {};
 const byId = new Map();
 
@@ -93,7 +94,12 @@ function prepare(data) {
   }
   for (const u of data.upcoming) if (!u.filmId) byId.set(u.id, u);
   DAYS = [...days].sort();
-  if (!S.day || (S.day !== 'all' && !days.has(S.day))) S.day = DAYS[0] || 'all';
+  ENDED_TODAY = !days.has(TODAY) && data.films.some((f) =>
+    f.screenings.some((s) => s.t.slice(0, 10) === TODAY && s.t < NOW)
+  );
+  if (!S.day || (S.day !== 'all' && !days.has(S.day) && !(S.day === TODAY && ENDED_TODAY))) {
+    S.day = ENDED_TODAY ? TODAY : DAYS[0] || 'all';
+  }
 }
 
 /* ───────── Filtrowanie ───────── */
@@ -375,7 +381,8 @@ function daysHtml(selected, { all = true, source = null } = {}) {
     const p = parts(d);
     const n = counts[d] || 0;
     const todayClass = !source && d === TODAY ? ' day--today' : '';
-    return `<button class="day${todayClass}" role="tab" data-day="${d}" aria-selected="${d === selected}" ${d in counts ? '' : 'disabled'} aria-label="${esc(dayLong(d))}, ${showCount(n)}"><small>${esc(relDay(d))}</small>${p.day}<small>${MON[p.m - 1]}</small></button>`;
+    const selectable = d in counts || (!source && d === TODAY && ENDED_TODAY);
+    return `<button class="day${todayClass}" role="tab" data-day="${d}" aria-selected="${d === selected}" ${selectable ? '' : 'disabled'} aria-label="${esc(dayLong(d))}, ${showCount(n)}"><small>${esc(relDay(d))}</small>${p.day}<small>${MON[p.m - 1]}</small></button>`;
   };
   return `${all ? `<button class="day day--all" role="tab" data-day="all" aria-selected="${selected === 'all'}">Wszystkie dni</button>` : ''}${list.map(btn).join('')}`;
 }
@@ -504,7 +511,8 @@ function repertoireCalendar(day, list) {
     cells.push(`<button class="month__day${today}" data-day="${date}" aria-pressed="${date === day}" aria-label="${label}"${start}>${covers}<b>${number}</b>${count ? `<i>${nf.format(count)}</i>` : ''}</button>`);
   }
   const arrow = (target, label, path) => `<button class="btn" ${target ? `data-repertoire-month="${target}"` : 'disabled'} aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
-  const empty = `<div class="empty"><h3>${day !== 'all' ? 'Brak seansów tego dnia' : 'Nic tu nie gra'}</h3><p>${day !== 'all' ? 'Obecnie nie ma informacji o seansach na ten dzień. Repertuar może być uzupełniany w kolejnych dniach.' : 'Żaden seans nie pasuje do wybranych filtrów.'}</p><button class="btn btn--p btn--wide" id="reset-all">Pokaż wszystko</button></div>`;
+  const endedToday = day === TODAY && ENDED_TODAY;
+  const empty = `<div class="empty"><h3>${endedToday ? 'Brak już dostępnych seansów' : day !== 'all' ? 'Brak seansów tego dnia' : 'Nic tu nie gra'}</h3><p>${endedToday ? 'Sprawdź inne dni.' : day !== 'all' ? 'Obecnie nie ma informacji o seansach na ten dzień. Repertuar może być uzupełniany w kolejnych dniach.' : 'Żaden seans nie pasuje do wybranych filtrów.'}</p>${endedToday ? '' : '<button class="btn btn--p btn--wide" id="reset-all">Pokaż wszystko</button>'}</div>`;
   const selected = day !== 'all'
     ? `<section class="sec repertoire-calendar__selected"><h2>${esc(dayLong(day))}</h2>${list.length ? `<div class="results">${list.map((film) => filmCard(film, day)).join('')}</div>` : empty}</section>`
     : list.length ? '' : `<section class="sec repertoire-calendar__selected">${empty}</section>`;
@@ -540,7 +548,10 @@ function renderResults() {
 }
 function resultsHtml(list, day) {
   if (S.layout === 'calendar') return repertoireCalendar(day, list);
-  if (!list.length) return `<div class="empty"><h3>Nic tu nie gra</h3><p>Żaden seans nie pasuje do wybranych filtrów${day !== 'all' ? ' w tym dniu' : ''}.</p><button class="btn btn--p btn--wide" id="reset-all">Pokaż wszystko</button></div>`;
+  if (!list.length) {
+    if (day === TODAY && ENDED_TODAY) return '<div class="empty"><h3>Brak już dostępnych seansów</h3><p>Sprawdź inne dni.</p></div>';
+    return `<div class="empty"><h3>Nic tu nie gra</h3><p>Żaden seans nie pasuje do wybranych filtrów${day !== 'all' ? ' w tym dniu' : ''}.</p><button class="btn btn--p btn--wide" id="reset-all">Pokaż wszystko</button></div>`;
+  }
   if (S.layout === 'list') return `<div class="seans-list">${list.map((x) => screeningList(x, day)).join('')}</div>`;
   return list.map((x) => (S.layout === 'grid' ? filmTile(x, day) : filmCard(x, day))).join('');
 }
