@@ -990,6 +990,7 @@ function showFilm(id, { trailer = false } = {}) {
   sheet.classList.remove('is-closing');
   sheet.classList.remove('is-swiping', 'is-swipe-reset');
   sheet.style.setProperty('--swipe-y', '0px');
+  sheet.style.setProperty('--backdrop-opacity', '1');
   sheet.innerHTML = sheetHtml(f);
   $('#rates')?.addEventListener('scroll', markRates, { passive: true });
   if (!sheet.open) sheet.showModal();
@@ -1003,6 +1004,7 @@ function showFilm(id, { trailer = false } = {}) {
 function hideFilm(swipeOffset = 0) {
   if (!sheet.open || sheet.classList.contains('is-closing')) return;
   $('#calendar').close();
+<<<<<<< HEAD
   closeDialog(sheet, swipeOffset, () => {
     sheet.innerHTML = '';
     document.title = 'Trójkino — repertuar kin Trójmiasta';
@@ -1021,6 +1023,37 @@ function closeDialog(dialog, swipeOffset = 0, after) {
   dialog.classList.add('is-closing');
   if (reduced) return done();
   setTimeout(done, 220); // tyle trwa slide-down w styles.css
+=======
+  const done = () => {
+    sheet.classList.remove('is-closing');
+    sheet.close();
+    sheet.style.setProperty('--backdrop-opacity', '1');
+    sheet.innerHTML = '';
+    document.title = 'Trójkino — repertuar kin Trójmiasta';
+  };
+  sheet.classList.remove('is-swiping', 'is-swipe-reset');
+  if (swipeOffset > 0) sheet.style.setProperty('--swipe-y', `${swipeOffset}px`);
+  sheet.classList.add('is-closing');
+  sheet.addEventListener('animationend', done, { once: true });
+  setTimeout(() => {
+    if (sheet.open && sheet.classList.contains('is-closing')) done();
+  }, 260);
+}
+function closeDialog(dialog, swipeOffset = 0) {
+  if (!dialog?.open || dialog.classList.contains('is-closing')) return;
+  dialog.classList.remove('is-swiping', 'is-swipe-reset');
+  dialog.style.setProperty('--swipe-y', `${Math.max(0, swipeOffset)}px`);
+  dialog.classList.add('is-closing');
+  const done = () => {
+    dialog.classList.remove('is-closing');
+    dialog.close();
+    dialog.style.setProperty('--backdrop-opacity', '1');
+  };
+  dialog.addEventListener('animationend', done, { once: true });
+  setTimeout(() => {
+    if (dialog.open && dialog.classList.contains('is-closing')) done();
+  }, 260);
+>>>>>>> e656966 (01.01 v 0.8)
 }
 function openFilm(id, opts) {
   if (!byId.has(id)) return;
@@ -1138,6 +1171,7 @@ function openCalendar(mode) {
   CAL.mode = mode;
   $('#calendar-title').textContent = mode === 'ticket' ? 'Dodaj do Biletów' : 'Dodaj do kalendarza';
   pickCalendarDay(sheetDay);
+  $('#calendar').style.setProperty('--backdrop-opacity', '1');
   $('#calendar').showModal();
   centerSelectedDay($('#cal-days'));
 }
@@ -1165,12 +1199,18 @@ const rerender = () => RENDER[S.view]();
 function openFilters() {
   if (S.view !== 'repertuar') setView('repertuar');
   $('#filters-in').innerHTML = filtersHtml();
+  $('#filters').style.setProperty('--backdrop-opacity', '1');
   $('#filters').showModal();
 }
 
 /** section: identyfikator sekcji, do której od razu przewijamy. */
 function openSettings(section) {
   renderSettings();
+<<<<<<< HEAD
+=======
+  $('#settings-in').scrollTop = 0;
+  $('#settings').style.setProperty('--backdrop-opacity', '1');
+>>>>>>> e656966 (01.01 v 0.8)
   $('#settings').showModal();
   $('#settings-in').scrollTop = 0;
   const target = section && $(`#${section}`);
@@ -1203,6 +1243,7 @@ function bind() {
     if (!dialog) return;
     let startY = null;
     let startX = null;
+    let startT = 0;
     let dragging = false;
     let distance = 0;
     dialog.addEventListener('pointerdown', (event) => {
@@ -1213,8 +1254,14 @@ function bind() {
       if (event.clientY - rect.top > 110 || (scroll && scroll.scrollTop > 0)) return;
       startY = event.clientY;
       startX = event.clientX;
+      startT = event.timeStamp;
       dragging = false;
       distance = 0;
+<<<<<<< HEAD
+=======
+      dialog.style.setProperty('--backdrop-opacity', '1');
+      dialog.setPointerCapture?.(event.pointerId);
+>>>>>>> e656966 (01.01 v 0.8)
     });
     dialog.addEventListener('pointermove', (event) => {
       if (startY === null) return;
@@ -1230,13 +1277,20 @@ function bind() {
       distance = Math.max(0, dy);
       dialog.classList.add('is-swiping');
       dialog.style.setProperty('--swipe-y', `${distance}px`);
+      dialog.style.setProperty('--backdrop-opacity', `${Math.max(0, 1 - distance / dialog.offsetHeight)}`);
     });
-    const finish = () => {
+    const finish = (event) => {
       if (startY === null) return;
+      const elapsed = event.timeStamp - startT;
+      const velocity = elapsed > 0 ? distance / elapsed : 0;
       startY = null;
       startX = null;
+<<<<<<< HEAD
       if (!dragging) return;
       if (distance >= 80) {
+=======
+      if (dragging && (distance >= 80 || (distance > 20 && velocity > 0.4))) {
+>>>>>>> e656966 (01.01 v 0.8)
         dragging = false;
         close(distance);
         return;
@@ -1244,12 +1298,18 @@ function bind() {
       dialog.classList.remove('is-swiping');
       dialog.classList.add('is-swipe-reset');
       dialog.style.setProperty('--swipe-y', '0px');
+<<<<<<< HEAD
+=======
+      dialog.style.setProperty('--backdrop-opacity', '1');
+      setTimeout(() => dialog.classList.remove('is-swipe-reset'), 180);
+>>>>>>> e656966 (01.01 v 0.8)
       dragging = false;
       distance = 0;
     };
     dialog.addEventListener('pointerup', finish);
     dialog.addEventListener('pointercancel', () => {
       distance = 0;
+<<<<<<< HEAD
       finish();
     });
   };
@@ -1265,6 +1325,24 @@ function bind() {
       const { top, left, right } = dialog.getBoundingClientRect();
       if (e.target === dialog && (e.clientY < top || e.clientX < left || e.clientX > right)) close();
     });
+=======
+      dialog.classList.remove('is-swiping', 'is-swipe-reset');
+      dialog.style.setProperty('--swipe-y', '0px');
+      dialog.style.setProperty('--backdrop-opacity', '1');
+    });
+  };
+  bindSwipeToClose($('#sheet'), (distance) => closeFilm(distance));
+  bindSwipeToClose($('#filters'), (distance) => closeDialog($('#filters'), distance));
+  bindSwipeToClose($('#settings'), (distance) => closeDialog($('#settings'), distance));
+  bindSwipeToClose($('#calendar'), (distance) => closeDialog($('#calendar'), distance));
+  const updateStuckBar = () => {
+    const bar = $('#bar');
+    if (!bar) return;
+    const safeTop = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-t')) || 0;
+    const stuck = !bar.closest('[hidden]') && bar.getBoundingClientRect().top <= safeTop + 1;
+    bar.classList.toggle('is-stuck', stuck);
+    $('#q').placeholder = stuck ? 'Szukaj' : 'Szukaj filmu lub aktora';
+>>>>>>> e656966 (01.01 v 0.8)
   };
   bindPanel(sheet, closeFilm);
   for (const id of ['filters', 'settings', 'calendar']) bindPanel($(`#${id}`), (distance) => closeDialog($(`#${id}`), distance));
@@ -1599,9 +1677,9 @@ async function boot() {
   }
   $('#results').innerHTML = '';
   prepare(data);
-  bind();
   $('#controls').hidden = false;
   $('#tabs').hidden = false;
+  bind();
   renderSettingsData();
   setView(store.get('view', 'repertuar'));
   syncFromHash();
